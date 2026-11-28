@@ -8,9 +8,9 @@ A schema that comes with a request is compiled, one answer is checked, and the s
 
 | | flowschema | `jsonschema` | |
 | --- | --- | --- | --- |
-| a tool call | 516 ns | 3.98 µs | 7.7× |
-| a structured answer (a review's verdict) | 1.26 µs | 6.50 µs | 5.2× |
-| nested models (`$defs`, `anyOf` with null) | 2.67 µs | 10.47 µs | 3.9× |
+| a tool call | 543 ns | 4.05 µs | 7.5× |
+| a structured answer (a review's verdict) | 1.25 µs | 6.54 µs | 5.2× |
+| nested models (`$defs`, `anyOf` with null) | 2.59 µs | 10.63 µs | 4.1× |
 
 ## Once compiled
 
@@ -18,8 +18,8 @@ Where the schema is known ahead and compiled once, a check allocates nothing.
 
 | | flowschema | `jsonschema` | |
 | --- | --- | --- | --- |
-| a review's verdict | 98 ns | 157 ns | 1.6× |
-| a union of 64 tool calls | 1.46 µs | 2.89 µs | 2.0× |
+| a review's verdict | 88 ns | 156 ns | 1.8× |
+| a union of 64 tool calls | 1.24 µs | 3.91 µs | 3.2× |
 
 No typical check, compile, request or message of the benchmark is slower than `jsonschema`'s.
 
@@ -29,8 +29,8 @@ No typical check, compile, request or message of the benchmark is slower than `j
 
 | | flowschema | `jsonschema` | |
 | --- | --- | --- | --- |
-| compiling every schema | 138.2 ms | 490.1 ms | 3.5× |
-| checking every answer of the 9,779 schemas both check whole | 2.41 ms | 4.50 ms | 1.9× |
+| compiling every schema | 130.8 ms | 458.7 ms | 3.5× |
+| checking every answer of the 9,779 schemas both check whole | 2.29 ms | 4.21 ms | 1.8× |
 | answers judged as labelled | 99.98% | 99.95% | |
 
 Over all of MaskBench flowschema is ahead; schema by schema it is not everywhere. Counted in the processor's instructions, which are the same on every run, it runs over 5% fewer than `jsonschema` on the answers of 96.2% of the schemas and over 5% more on those of 1.5%. Where it runs more, it is mostly on an answer that does not match and is wrong in more than one place: each validator stops at the first failure it meets, the two read an object's fields in different orders, and the one that meets the cheap failure first is done first.

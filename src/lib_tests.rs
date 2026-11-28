@@ -17,6 +17,15 @@ fn problems(schema: Value, data: Value) -> Vec<String> {
     found
 }
 
+/// The messages of `problems` in the order of their text: a full walk says them in the order of
+/// the data's fields, which the map decides (sorted by serde_json's own, as written with its
+/// `preserve_order`), and each is checked in both.
+fn sorted_problems(schema: Value, data: Value) -> Vec<String> {
+    let mut found = problems(schema, data);
+    found.sort_unstable();
+    found
+}
+
 #[test]
 fn checks_types_required_enums_and_nesting() {
     let schema = json!({"type": "object", "required": ["price", "date"], "properties": {
@@ -27,7 +36,7 @@ fn checks_types_required_enums_and_nesting() {
     let fine = json!({"price": 93, "date": "2026-11-27", "stops": null, "class": "economy", "legs": [{"from": "LCA"}]});
     assert!(problems(schema.clone(), fine).is_empty());
     assert_eq!(
-        problems(
+        sorted_problems(
             schema,
             json!({"price": "93", "stops": 1.5, "class": "first", "legs": [{}]})
         ),
@@ -68,7 +77,7 @@ fn bounds_say_the_limit_and_what_the_data_has() {
     }});
     let data = json!({"line": 0, "score": 1, "title": "日本語の題名", "tags": [], "meta": {}});
     assert_eq!(
-        problems(schema, data),
+        sorted_problems(schema, data),
         [
             "data.line must be >= 1 (is 0)",
             "data.meta must have at least 1 fields (has 0)",

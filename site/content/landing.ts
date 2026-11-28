@@ -43,15 +43,15 @@ const CARDS: Card[] = [
         {
           grid: [
             [['dim', 'compiled, one answer checked'], ['dim', 'flowschema'], ['dim', 'jsonschema'], ['dim', '']],
-            ['a tool call', ['hi', '516 ns'], '3.98 µs', ['ok', '7.7×']],
-            ['a structured answer', ['hi', '1.26 µs'], '6.50 µs', ['ok', '5.2×']],
-            ['nested models', ['hi', '2.67 µs'], '10.47 µs', ['ok', '3.9×']],
+            ['a tool call', ['hi', '543 ns'], '4.05 µs', ['ok', '7.5×']],
+            ['a structured answer', ['hi', '1.25 µs'], '6.54 µs', ['ok', '5.2×']],
+            ['nested models', ['hi', '2.59 µs'], '10.63 µs', ['ok', '4.1×']],
           ],
           align: 'lrrr',
         },
         ui(GAP, [['dim', 'Both built for speed, on an Apple M5; the jsonschema crate 0.60.']]),
       ],
-      'A schema compiled and one answer checked: a tool call in 516 nanoseconds where the jsonschema crate takes 3.98 microseconds, a structured answer in 1.26 against 6.50 microseconds, nested models in 2.67 against 10.47',
+      'A schema compiled and one answer checked: a tool call in 543 nanoseconds where the jsonschema crate takes 4.05 microseconds, a structured answer in 1.25 against 6.54 microseconds, nested models in 2.59 against 10.63',
     ),
   },
   {

@@ -1,8 +1,9 @@
 #!/bin/sh
 # The repository's checks from one entry point, the same locally and in CI
 # (.github/workflows/ci.yml): formatting, the lints, the tests (the README's example and the
-# repository's own rules among them), and a build for the browser's WebAssembly, which holds no
-# I/O. The benchmarks are not among them: bench/run.sh, then its check (bench/README.md).
+# repository's own rules among them, the library's again with fields in the order written), and
+# a build for the browser's WebAssembly, which holds no I/O. The benchmarks are not among them:
+# bench/run.sh, then its check (bench/README.md).
 #
 #   scripts/check          every check, in order; stops at the first failure
 set -eu
@@ -11,6 +12,10 @@ step() { printf '\n== %s\n' "$*"; "$@"; }
 step cargo fmt --check
 step cargo clippy --locked --all-targets -- -D warnings
 step cargo test --locked
+# Again with serde_json's `preserve_order`, which a crate of the program may turn on: a data
+# object's fields then come in the order they were written, and every walk judges as with sorted
+# ones (the library's own tests; the repository's rules do not read data).
+step cargo test --locked --lib --features serde_json/preserve_order
 step cargo build --locked --release --target wasm32-unknown-unknown
 step cargo fmt --check --manifest-path bench/Cargo.toml
 step cargo fmt --check --manifest-path bench/quick/Cargo.toml

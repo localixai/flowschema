@@ -65,9 +65,9 @@ labelled valid or not.
 |---|---|---|
 | schemas compiled | 11,306 of 11,306 (0 panics) | 11,298 (8 refused) |
 | answers judged as labelled | 36,984 of 36,990 (99.98%) | 36,970 (99.95%) |
-| compiling every schema | 138.2 ms | 490.1 ms (flowschema 3.55x faster) |
-| checking every answer of the 9,779 schemas both check whole | 2.41 ms | 4.50 ms (flowschema 1.87x faster) |
+| compiling every schema | 130.8 ms | 458.7 ms (flowschema 3.51x faster) |
+| checking every answer of the 9,779 schemas both check whole | 2.29 ms | 4.21 ms (flowschema 1.84x faster) |
 
-The two agree on 99.93% of the answers (`corpus-disagreements.tsv`). 21 schemas (0.19%) ask something not checked here: `pattern` (19), `$ref outside the schema` (1), `format` (1). flowschema is slower by over 5% on 132 schemas (`corpus-slower.tsv`).
+The two agree on 99.93% of the answers (`corpus-disagreements.tsv`). 21 schemas (0.19%) ask something not checked here: `pattern` (19), `$ref outside the schema` (1), `format` (1). flowschema is slower by over 5% on 123 schemas (`corpus-slower.tsv`).
 
 <!-- /bench:corpus -->

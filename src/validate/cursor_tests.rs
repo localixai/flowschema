@@ -32,6 +32,19 @@ fn a_field_out_of_order_is_still_found() {
 }
 
 #[test]
+fn a_field_after_one_out_of_order_is_still_found() {
+    // As a map that keeps the order fields were written in gives them: the last name first, a
+    // name searched for behind the cursor, then one after that name and still behind it.
+    let properties = named(&["a", "b", "c"]);
+    let mut cursor = Cursor::new(&properties);
+    assert_eq!(found(cursor.find("c")), Some((2, 4)));
+    assert_eq!(found(cursor.find("a")), Some((0, 1)));
+    assert_eq!(found(cursor.find("b")), Some((1, 2)));
+    assert_eq!(found(cursor.find("bb")), None);
+    assert_eq!(found(cursor.find("d")), None);
+}
+
+#[test]
 fn a_required_field_gone_past_is_confirmed_missing_by_one_lookup() {
     let properties = named(&["a", "b", "c"]);
     let mut cursor = Cursor::new(&properties);

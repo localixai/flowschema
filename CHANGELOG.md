@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Fixed: an object whose fields come out of the order of their names is judged as a sorted one
+  is.** Where a crate of the program turns serde_json's `preserve_order` on, a field written
+  after one out of order (`{"c": …, "a": …, "b": …}`) was taken as one the schema does not name:
+  `matches` refused the object for a required field it has, while `mismatches` said nothing. The
+  object walk now tells a field behind it by the property it last passed, not by the field
+  before, and the tests run with `preserve_order` too (`scripts/check`).
 - **`Schema::new` and `Schema::with_documents` take the schema by reference** (`&Value`) and keep
   nothing of it: a schema that comes with a request is compiled where it is, with no copy.
   `Schema::json` is gone; the document stays the caller's.

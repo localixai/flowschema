@@ -2,12 +2,12 @@
   "agreed": 36964,
   "answers": 36990,
   "checkMs": {
-    "jsonschema": 4.504044206782304,
-    "ours": 2.4070356872578467
+    "jsonschema": 4.214553372179214,
+    "ours": 2.2934335816237037
   },
   "compileMs": {
-    "jsonschema": 490.08576323901895,
-    "ours": 138.22187439898477
+    "jsonschema": 458.73301829413407,
+    "ours": 130.82222742219002
   },
   "files": 11306,
   "jsonschemaRight": 36970,
@@ -15,7 +15,7 @@
   "panicked": 0,
   "refused": 8,
   "schemas": 11298,
-  "slower": 132,
+  "slower": 123,
   "timed": 9779,
   "unchecked": {
     "$ref outside the schema": 1,
