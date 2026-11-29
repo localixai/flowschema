@@ -8,6 +8,7 @@
 <p align="center">
   <a href="https://github.com/localixai/flowschema/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/localixai/flowschema/actions/workflows/ci.yml/badge.svg"></a>
   <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-blue"></a>
+  <a href="https://buymeacoffee.com/localix"><img alt="Buy us a coffee" src="https://img.shields.io/badge/Buy%20us%20a%20coffee-blue?logo=buymeacoffee&logoColor=white"></a>
 </p>
 
 <p align="center">
@@ -111,6 +112,10 @@ bench/run.sh         # every benchmark, its results written, then held to bench/
 
 The library is in `src/`, the documentation in `docs/`, and the benchmarks in
 [`bench/`](bench/README.md). How to work on it: [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Support
+
+flowschema is free and made by a small lab without investors. If it saves you time, you can [buy us a coffee](https://buymeacoffee.com/localix).
 
 ## License
 
