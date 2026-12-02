@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo.svg">
+    <img src="assets/logo-light.svg" width="72" height="72" alt="flowschema">
+  </picture>
+</p>
+
 <h1 align="center">flowschema</h1>
 
 <p align="center">
@@ -7,8 +14,8 @@
 
 <p align="center">
   <a href="https://github.com/localixai/flowschema/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/localixai/flowschema/actions/workflows/ci.yml/badge.svg"></a>
-  <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-blue"></a>
-  <a href="https://buymeacoffee.com/localix"><img alt="Buy us a coffee" src="https://img.shields.io/badge/Buy%20us%20a%20coffee-blue?logo=buymeacoffee&logoColor=white"></a>
+  <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-black"></a>
+  <a href="https://buymeacoffee.com/localix"><img alt="Buy us a coffee" src="https://img.shields.io/badge/Buy%20us%20a%20coffee-black?logo=buymeacoffee&logoColor=white"></a>
 </p>
 
 <p align="center">
@@ -116,6 +123,10 @@ The library is in `src/`, the documentation in `docs/`, and the benchmarks in
 ## Support
 
 flowschema is free and made by a small lab without investors. If it saves you time, you can [buy us a coffee](https://buymeacoffee.com/localix).
+
+## Contributing
+
+Start with [AGENTS.md](AGENTS.md): the rules (F1 to F12) and the checks, each with its id. [CONTRIBUTING.md](CONTRIBUTING.md) says how to send a change.
 
 ## License
 
