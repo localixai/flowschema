@@ -2,7 +2,7 @@
 
 The landing page and the docs of flowschema, served at <https://flowschema.localix.ai>, as a
 folder of the library's repository. It was made from the
-[llx-sitekit](https://github.com/rsaryev/llx-sitekit) template (its commit `643651f`, which
+llx-sitekit template (its commit `643651f`, which
 `sitekit.synced` in `package.json` names) and keeps the template's layout, so
 [AGENTS.md](AGENTS.md) here holds for every change in this folder.
 
