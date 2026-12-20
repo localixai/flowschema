@@ -4,7 +4,7 @@ import type { SiteConfig } from '@/shared/config';
 // repository, how a program takes the crate. It is taken from the repository (no release is
 // tagged yet, and it is not on crates.io), which is what the command says.
 const GITHUB = 'https://github.com/localixai/flowschema';
-const URL = 'https://flowschema.localix.ai';
+const URL = 'https://localix.ai/flowschema';
 const DESCRIPTION =
   'Tool calls and structured output checked against JSON Schema as models write them. A Rust crate: drafts 4 to 2020-12, two dependencies, no allocation.';
 
@@ -25,6 +25,7 @@ const site: SiteConfig = {
     alt: 'flowschema, JSON Schema for agents: a tool call checked against its schema, and the message that says what the model must fix',
   },
   bar: {
+    brand: { parent: { label: 'Localix', href: 'https://localix.ai' }, label: 'flowschema' },
     links: [
       { label: 'Docs', href: '/docs' },
       { label: 'Benchmarks', href: '/docs/benchmarks' },
@@ -41,6 +42,22 @@ const site: SiteConfig = {
       { label: 'GitHub', href: GITHUB },
       { label: 'Changelog', href: `${GITHUB}/blob/main/CHANGELOG.md` },
     ],
+    ecosystem: {
+      label: 'Localix Lab',
+      links: [
+        { label: 'All projects', href: 'https://localix.ai' },
+        { label: 'Code', href: 'https://localix.ai/code' },
+        { label: 'CLI', href: 'https://localix.ai/cli' },
+        { label: 'Twin', href: 'https://localix.ai/twin' },
+        { label: 'Plugins', href: 'https://localix.ai/plugins' },
+        { label: 'flowdown', href: 'https://localix.ai/flowdown' },
+        { label: 'flowschema', href: 'https://localix.ai/flowschema' },
+        { label: 'flowapi', href: 'https://localix.ai/flowapi' },
+        { label: 'Grammar', href: 'https://localix.ai/grammar' },
+        { label: 'Privacy', href: 'https://localix.ai/privacy' },
+        { label: 'X', href: 'https://x.com/localixai' },
+      ],
+    },
   },
   // The landing's WebSite gets these: what it is, beyond a page about it.
   jsonLd: {

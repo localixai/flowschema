@@ -152,6 +152,15 @@ const landing: LandingContent = {
     cards: CARDS,
   },
   docs: { title: 'Documentation' },
+  related: {
+    title: 'Part of Localix Lab',
+    aside: 'Libraries and tools that use flowschema',
+    items: [
+      { name: 'flowdown', text: 'Streaming Markdown parser and React/Rust renderer for AI replies.', href: 'https://localix.ai/flowdown' },
+      { name: 'flowapi', text: 'Generate TypeScript and Rust types and SDKs from OpenAPI and JSON Schema.', href: 'https://localix.ai/flowapi' },
+      { name: 'Localix CLI', text: 'Lightweight coding agent that pins flowschema for tool-call validation.', href: 'https://localix.ai/cli' },
+    ],
+  },
   closing: {
     title: 'Start checking',
     aside: 'Free · MIT license',
