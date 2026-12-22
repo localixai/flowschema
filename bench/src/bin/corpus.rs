@@ -8,7 +8,9 @@ use std::collections::BTreeMap;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use flowschema::Schema;
-use flowschema_bench::{best, counted, data, publish, reference, results, settle, thousands};
+use flowschema_bench::{
+    best, counted, data, publish, reference, results, rival, settle, thousands,
+};
 use serde_json::{Value, json};
 
 #[derive(Default)]
@@ -96,22 +98,17 @@ fn one(tally: &mut Tally, name: &str, file: &Value) {
             ));
         }
     }
-    tally.compile.0 += best(|| Schema::new(schema));
-    tally.compile.1 += best(|| reference(schema).is_some());
+    let (a, b) = best(|| Schema::new(schema), || reference(schema).is_some());
+    tally.compile = (tally.compile.0 + a, tally.compile.1 + b);
     // Time is compared where both check the same keywords.
     if !answers.is_empty() && unchecked.is_empty() {
-        let a = best(|| {
-            answers
-                .iter()
-                .filter(|(answer, _)| ours.matches(answer))
-                .count()
-        });
-        let b = best(|| {
-            answers
-                .iter()
-                .filter(|(answer, _)| theirs.is_valid(answer))
-                .count()
-        });
+        let held = |check: &dyn Fn(&Value) -> bool| {
+            (answers.iter()).filter(|(answer, _)| check(answer)).count()
+        };
+        let (a, b) = best(
+            || held(&|answer| ours.matches(answer)),
+            || held(&|answer| theirs.is_valid(answer)),
+        );
         tally.check.0 += a;
         tally.check.1 += b;
         tally.timed += 1;
@@ -123,7 +120,7 @@ fn one(tally: &mut Tally, name: &str, file: &Value) {
 
 fn report(tally: &mut Tally) {
     let share = |part: usize, all: usize| 100.0 * part as f64 / all.max(1) as f64;
-    let mut markdown = String::from("| | flowschema | jsonschema 0.60 |\n|---|---|---|\n");
+    let mut markdown = format!("| | flowschema | {} |\n|---|---|---|\n", rival());
     markdown += &format!(
         "| schemas compiled | {} of {} ({} panics) | {} ({} refused) |\n",
         thousands(tally.files - tally.panicked),

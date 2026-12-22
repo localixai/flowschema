@@ -4,9 +4,9 @@
 
 use serde_json::{Map, Value};
 
-use super::Walk;
 use super::cursor::Cursor;
 use super::lanes::in_order;
+use super::{DEPTH, Memo, Walk, too_deep};
 use crate::hash;
 use crate::node::{Arrays, Extra, Objects};
 use crate::report::{At, Report, said};
@@ -38,7 +38,7 @@ impl Walk<'_> {
         for (index, item) in items.iter().enumerate().filter(|_| !settled) {
             let ok = match (arrays.prefix.get(index), arrays.rest) {
                 (Some(id), _) => {
-                    self.fits(*id, item) || self.child(*id, item, &At::Index(at, index), r.part())
+                    self.fits(*id, item) || self.said(*id, item, &At::Index(at, index), r.part())
                 }
                 // Past the prefix an item is told by what `rest` was found to be: its types,
                 // or a node walked by its own way.
@@ -95,6 +95,7 @@ impl Walk<'_> {
         fields: &Map<String, Value>,
         at: &At<'_>,
         r: &mut Report<'_, F>,
+        refs: usize,
     ) -> bool {
         // The quick walk of most objects, held to `properties`, `required` and
         // `additionalProperties` alone, whose fields come in the order of their names: one pass
@@ -119,7 +120,7 @@ impl Walk<'_> {
         // Only `properties` look at a field: with more fields than it names, each it names is
         // looked up, and the rest are never read.
         if open && fields.len() > objects.properties.len() {
-            return self.named(objects, object, fields, at, r, bits);
+            return self.named(objects, object, fields, at, r, refs);
         }
         let unread = open && objects.properties.is_empty();
         let sparse = objects.properties.len() > fields.len().saturating_mul(4);
@@ -131,7 +132,15 @@ impl Walk<'_> {
                 let ok = match self.name(names, name, &here, r.part()) {
                     Some(ok) => ok,
                     // A schema that asks more of a name than a string's keywords reads it whole.
-                    None => self.node(names, &Value::String(name.clone()), &here, r.part(), 0),
+                    // It is a value made here, not the data's: what is kept of it is its own.
+                    None => {
+                        let (name, memo) = (Value::String(name.clone()), Memo::new());
+                        let walk = Walk {
+                            memo: Some(&memo),
+                            ..*self
+                        };
+                        walk.said(names, &name, &here, r.part())
+                    }
                 };
                 if !r.took(ok) {
                     return false;
@@ -166,7 +175,7 @@ impl Walk<'_> {
             for (place, id) in &objects.patterns {
                 if self.matches(*place, name) {
                     named = true;
-                    let ok = self.child(*id, value, &here, r.part());
+                    let ok = self.said(*id, value, &here, r.part());
                     if !r.took(ok) {
                         return false;
                     }
@@ -174,7 +183,7 @@ impl Walk<'_> {
             }
             let ok = match (named, &objects.extra) {
                 (true, _) | (false, Extra::Absent | Extra::Allowed) => true,
-                (false, Extra::Checked(id)) => self.child(*id, value, &here, r.part()),
+                (false, Extra::Checked(id)) => self.said(*id, value, &here, r.part()),
                 (false, Extra::Refused) => {
                     r.no(|| said!("{at} has \"{name}\", which the schema does not allow"))
                 }
@@ -188,7 +197,7 @@ impl Walk<'_> {
         {
             return r.no(String::new);
         }
-        !objects.closing || self.closing(objects, object, fields, at, r)
+        !objects.closing || self.closing(objects, object, fields, at, r, refs)
     }
 
     /// What an object is held to once its fields are: the counts, `dependentRequired` and
@@ -200,13 +209,18 @@ impl Walk<'_> {
         fields: &Map<String, Value>,
         at: &At<'_>,
         r: &mut Report<'_, F>,
+        refs: usize,
     ) -> bool {
         if r.full() && !counts(objects, fields, at, r) {
             return false;
         }
         for (name, id) in &objects.dependent_schemas {
             if field(fields, name).is_some() {
-                let ok = self.node(*id, object, at, r.part(), 0);
+                // No step into the data: a loop through here is counted as any other.
+                let ok = match refs < DEPTH {
+                    true => self.held(*id, object, at, r.part(), refs + 1),
+                    false => r.no(|| too_deep(at)) && r.ok(),
+                };
                 if !r.took(ok) {
                     return false;
                 }
@@ -224,10 +238,12 @@ impl Walk<'_> {
         objects: &Objects,
         object: &Value,
         fields: &Map<String, Value>,
+        refs: usize,
     ) -> bool {
         counts(objects, fields, &At::Root, &mut Report::quiet())
-            && (objects.dependent_schemas.iter())
-                .all(|(name, id)| field(fields, name).is_none() || self.holds(*id, object, 0))
+            && (objects.dependent_schemas.iter()).all(|(name, id)| {
+                field(fields, name).is_none() || (refs < DEPTH && self.holds(*id, object, refs + 1))
+            })
     }
 }
 

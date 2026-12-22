@@ -1,53 +1,53 @@
 # The latest run
 
-2026-11-28, flowschema 90cc34d with changes not yet committed, on Apple M5 (macOS 26.6.2), rustc 1.100.0, against jsonschema 0.60.
-Each check's time is the median of 31 rounds; allocations are counted exactly.
+2026-12-22, flowschema e0b6b75 with changes not yet committed, on Apple M5 (macOS 26.6.2), rustc 1.100.0, against jsonschema 0.67.
+Each check's time is the fastest of 200 rounds; allocations are counted exactly.
 
 ## Typical checks
 
-| check | flowschema | jsonschema 0.60 | flowschema faster by |
+| check | flowschema | jsonschema 0.67 | flowschema faster by |
 |---|---|---|---|
-| review verdict, valid | 88 ns (0 alloc) | 156 ns (0 alloc) | 1.77x |
-| review verdict, invalid | 13 ns (0 alloc) | 36 ns (0 alloc) | 2.69x |
-| 1,000 rows | 20.14 µs (0 alloc) | 44.56 µs (0 alloc) | 2.21x |
-| 500 objects × 20 fields | 20.77 µs (0 alloc) | 155.40 µs (0 alloc) | 7.48x |
-| tree of 511 nodes by `$ref` | 3.97 µs (0 alloc) | 10.17 µs (7 alloc) | 2.56x |
-| 64 tool calls, `oneOf` of 8 | 1.24 µs (0 alloc) | 3.91 µs (0 alloc) | 3.15x |
-| `uniqueItems`, 1,000 strings | 2.82 µs (1 alloc) | 4.55 µs (1 alloc) | 1.62x |
-| `enum` of 1,000, the last | 5 ns (0 alloc) | 6 ns (0 alloc) | 1.34x |
-| `format: date-time` | 6 ns (0 alloc) | 9 ns (0 alloc) | 1.55x |
-| `format: email` | 20 ns (0 alloc) | 80 ns (1 alloc) | 4.05x |
-| `format: uuid` | 3 ns (0 alloc) | 4 ns (0 alloc) | 1.25x |
-| `format: ipv4` | 5 ns (0 alloc) | 7 ns (0 alloc) | 1.40x |
-| `format: uri` | 14 ns (0 alloc) | 21 ns (0 alloc) | 1.54x |
-| `format: regex`, `^[a-z]+\d$` | 53 ns (0 alloc) | 84 ns (3 alloc) | 1.60x |
-| `format: regex`, `^\p{L}+$` | 46 ns (0 alloc) | 79 ns (3 alloc) | 1.70x |
-| `format: regex`, `^\P{ASCII}+$` | 52 ns (0 alloc) | 62 ns (3 alloc) | 1.20x |
-| `format: regex`, `[\P{Letter}]` | 46 ns (0 alloc) | 65 ns (3 alloc) | 1.42x |
-| `format: regex`, `(?=a)b` | 54 ns (0 alloc) | 78 ns (4 alloc) | 1.44x |
-| `format: regex`, `(a)\1` | 54 ns (0 alloc) | 80 ns (4 alloc) | 1.48x |
-| `format: regex`, `(?<n>a)\k<n>` | 69 ns (0 alloc) | 126 ns (7 alloc) | 1.83x |
-| `pattern: ^[A-Z]{3}$` | 5 ns (0 alloc) | 14 ns (0 alloc) | 2.68x |
-| `pattern: ^\d{4}-\d{2}-\d{2}$` | 7 ns (0 alloc) | 21 ns (0 alloc) | 2.95x |
-| `pattern: ^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$` | 13 ns (0 alloc) | 24 ns (0 alloc) | 1.81x |
-| `pattern: ^(small\|medium\|large)$` | 5 ns (0 alloc) | 6 ns (0 alloc) | 1.16x |
+| review verdict, valid | 122 ns (0 alloc) | 203 ns (0 alloc) | 1.67x |
+| review verdict, invalid | 19 ns (0 alloc) | 36 ns (0 alloc) | 1.92x |
+| 1,000 rows | 23.96 µs (0 alloc) | 59.00 µs (0 alloc) | 2.46x |
+| 500 objects × 20 fields | 27.12 µs (0 alloc) | 41.04 µs (0 alloc) | 1.51x |
+| tree of 511 nodes by `$ref` | 5.33 µs (0 alloc) | 12.52 µs (7 alloc) | 2.35x |
+| 64 tool calls, `oneOf` of 8 | 1.63 µs (0 alloc) | 2.41 µs (0 alloc) | 1.48x |
+| `uniqueItems`, 1,000 strings | 3.40 µs (1 alloc) | 6.03 µs (1 alloc) | 1.77x |
+| `enum` of 1,000, the last | 6 ns (0 alloc) | 7 ns (0 alloc) | 1.12x |
+| `format: date-time` | 8 ns (0 alloc) | 12 ns (0 alloc) | 1.53x |
+| `format: email` | 28 ns (0 alloc) | 118 ns (1 alloc) | 4.29x |
+| `format: uuid` | 4 ns (0 alloc) | 4 ns (0 alloc) | 1.11x |
+| `format: ipv4` | 5 ns (0 alloc) | 8 ns (0 alloc) | 1.66x |
+| `format: uri` | 18 ns (0 alloc) | 28 ns (0 alloc) | 1.57x |
+| `format: regex`, `^[a-z]+\d$` | 78 ns (0 alloc) | 140 ns (4 alloc) | 1.79x |
+| `format: regex`, `^\p{L}+$` | 69 ns (0 alloc) | 116 ns (4 alloc) | 1.67x |
+| `format: regex`, `^\P{ASCII}+$` | 77 ns (0 alloc) | 122 ns (4 alloc) | 1.58x |
+| `format: regex`, `[\P{Letter}]` | 66 ns (0 alloc) | 123 ns (4 alloc) | 1.87x |
+| `format: regex`, `(?=a)b` | 77 ns (0 alloc) | 197 ns (6 alloc) | 2.55x |
+| `format: regex`, `(a)\1` | 90 ns (0 alloc) | 191 ns (6 alloc) | 2.13x |
+| `format: regex`, `(?<n>a)\k<n>` | 103 ns (0 alloc) | 212 ns (7 alloc) | 2.07x |
+| `pattern: ^[A-Z]{3}$` | 5 ns (0 alloc) | 7 ns (0 alloc) | 1.50x |
+| `pattern: ^\d{4}-\d{2}-\d{2}$` | 10 ns (0 alloc) | 10 ns (0 alloc) | 0.99x |
+| `pattern: ^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$` | 11 ns (0 alloc) | 20 ns (0 alloc) | 1.82x |
+| `pattern: ^(small\|medium\|large)$` | 5 ns (0 alloc) | 6 ns (0 alloc) | 1.18x |
 
-| compiled once | flowschema | jsonschema 0.60 | flowschema faster by |
+| compiled once | flowschema | jsonschema 0.67 | flowschema faster by |
 |---|---|---|---|
-| review verdict | 1.29 µs | 6.50 µs | 5.05x |
-| tool calls | 6.44 µs | 27.33 µs | 4.25x |
+| review verdict | 2.02 µs | 9.38 µs | 4.64x |
+| tool calls | 8.25 µs | 30.33 µs | 3.68x |
 
-| one request | flowschema | jsonschema 0.60 | flowschema faster by |
+| one request | flowschema | jsonschema 0.67 | flowschema faster by |
 |---|---|---|---|
-| review verdict: compiled, one answer checked | 1.25 µs | 6.54 µs | 5.22x |
-| one tool call: compiled, one answer checked | 543 ns | 4.05 µs | 7.46x |
-| nested models: compiled, one answer checked | 2.59 µs | 10.63 µs | 4.11x |
+| review verdict: compiled, one answer checked | 1.58 µs | 7.10 µs | 4.49x |
+| one tool call: compiled, one answer checked | 656 ns | 4.43 µs | 6.76x |
+| nested models: compiled, one answer checked | 3.17 µs | 11.06 µs | 3.49x |
 
-Every message of an invalid verdict: flowschema 615 ns, jsonschema 1.66 µs (2.69x).
+Every message of an invalid verdict: flowschema 728 ns, jsonschema 964 ns (1.32x).
 
 ## The official test suite
 
-| draft | flowschema | jsonschema 0.60 | tests left out (a keyword not checked here) |
+| draft | flowschema | jsonschema 0.67 | tests left out (a keyword not checked here) |
 |---|---|---|---|
 | draft4 | 928/928 | 928/928 | 20 tests |
 | draft6 | 1256/1256 | 1256/1256 | 20 tests |
@@ -61,27 +61,27 @@ Failures: 0.
 
 ## MaskBench
 
-| | flowschema | jsonschema 0.60 |
+| | flowschema | jsonschema 0.67 |
 |---|---|---|
-| schemas compiled | 11,306 of 11,306 (0 panics) | 11,298 (8 refused) |
-| answers judged as labelled | 36,984 of 36,990 (99.98%) | 36,970 (99.95%) |
-| compiling every schema | 130.8 ms | 458.7 ms (flowschema 3.51x faster) |
-| checking every answer of the 9,779 schemas both check whole | 2.29 ms | 4.21 ms (flowschema 1.84x faster) |
+| schemas compiled | 11,306 of 11,306 (0 panics) | 11,290 (16 refused) |
+| answers judged as labelled | 36,976 of 36,982 (99.98%) | 36,960 (99.94%) |
+| compiling every schema | 221.3 ms | 734.4 ms (flowschema 3.32x faster) |
+| checking every answer of the 9,776 schemas both check whole | 3.28 ms | 4.78 ms (flowschema 1.46x faster) |
 
-The two agree on 99.93% of the answers (`corpus-disagreements.tsv`). 21 schemas (0.19%) ask something not checked here: `pattern` (19), `$ref outside the schema` (1), `format` (1). flowschema is slower by over 5% on 123 schemas (`corpus-slower.tsv`).
+The two agree on 99.92% of the answers (`corpus-disagreements.tsv`). 21 schemas (0.19%) ask something not checked here: `pattern` (19), `$ref outside the schema` (1), `format` (1). flowschema is slower by over 5% on 414 schemas (`corpus-slower.tsv`).
 
 ## Size
 
 | added to a release binary built for size | size |
 |---|---|
-| flowschema, all of it | 309 KB |
-| of which its own code | 260 KB |
+| flowschema, all of it | 325 KB |
+| of which its own code | 277 KB |
 | of which regex-lite | 49 KB |
-| jsonschema 0.60 | 1,884 KB |
+| jsonschema 0.67 | 2,161 KB |
 
 | crates added to the build, itself included | crates |
 |---|---|
 | flowschema | 2 |
-| jsonschema 0.60 | 57 |
+| jsonschema 0.67 | 52 |
 
 Over a program that reads the JSON alone (312 KB), stripped, `opt-level = "z"`, fat LTO. regex-lite is measured alone, as a program that uses it pays for it.

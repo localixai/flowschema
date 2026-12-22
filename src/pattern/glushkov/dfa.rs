@@ -54,8 +54,9 @@ struct State {
 }
 
 impl Dfa {
-    /// `automaton`'s DFA, unless it would take more than `STATES` states or `CELLS` cells.
-    pub(super) fn new<B: Bits>(automaton: &Automaton<B>) -> Option<Self> {
+    /// `automaton`'s DFA, unless it would take more than `STATES` states or `CELLS` cells, or
+    /// the `cells` its schema has left, which the ones worked out are taken from.
+    pub(super) fn new<B: Bits>(automaton: &Automaton<B>, cells: &mut usize) -> Option<Self> {
         let columns = Columns::new(automaton)?;
         let width = columns.firsts.len();
         // The first state is the start, before any character, kept out of `keys`: a later state
@@ -65,6 +66,7 @@ impl Dfa {
         let mut rows: Vec<usize> = vec![];
         let mut number = 0;
         while let Some(&key) = sets.get(number) {
+            *cells = cells.checked_sub(width)?;
             let start = number == 0;
             for &first in &columns.firsts {
                 let next = if !start && automaton.stops(key) {
@@ -139,17 +141,17 @@ impl Dfa {
         let mut at = 0;
         loop {
             // A byte a lookup, until a state ends the search or a byte past ASCII comes.
-            let mut stopped = None;
-            for (offset, &byte) in bytes.get(at..).unwrap_or_default().iter().enumerate() {
+            let mut rest = bytes.get(at..).unwrap_or_default().iter();
+            loop {
+                let Some(&byte) = rest.next() else {
+                    return self.state(state).is_some_and(|state| state.at_end);
+                };
                 state = next[(state + self.columns.byte(byte)) as usize];
                 if state >= self.special {
-                    stopped = Some(at + offset);
                     break;
                 }
             }
-            let Some(lead) = stopped else {
-                return self.state(state).is_some_and(|state| state.at_end);
-            };
+            let lead = bytes.len() - rest.len() - 1;
             if state < self.past {
                 return self.state(state).is_some_and(|state| state.matched);
             }

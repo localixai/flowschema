@@ -4,9 +4,13 @@
 //! so the program knows what the provider will not hold. The answer is still checked against the
 //! schema as it was written (`Schema`): that is where what was taken out is held.
 //!
-//! The rules are the providers' documentation as it read in November 2026, and move with it.
+//! The rules are the providers' documentation as it read in December 2026, and move with it.
+
+mod rules;
 
 use serde_json::{Map, Value, json};
+
+use rules::{COMMON, Rules};
 
 /// A provider whose strict mode holds a model to part of JSON Schema.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -30,126 +34,6 @@ pub struct Fitted {
     pub changes: Vec<String>,
 }
 
-/// What a provider's strict mode takes.
-struct Rules {
-    provider: Provider,
-    /// The keywords it refuses or ignores, beside those none takes (`COMMON`): taken out.
-    dropped: &'static [&'static str],
-    /// The formats it holds: any other is taken out.
-    formats: &'static [&'static str],
-}
-
-impl Rules {
-    /// Whether every object must refuse fields it does not name.
-    fn closed(&self) -> bool {
-        matches!(self.provider, Provider::OpenAi | Provider::Anthropic)
-    }
-
-    /// Whether every property must be required: one that was not may be null instead.
-    fn all_required(&self) -> bool {
-        self.provider == Provider::OpenAi
-    }
-
-    /// Whether `minItems` is held only up to one.
-    fn small_min_items(&self) -> bool {
-        self.provider == Provider::Anthropic
-    }
-
-    /// Whether `const` is sent as an `enum` of one value.
-    fn const_as_enum(&self) -> bool {
-        self.provider == Provider::Gemini
-    }
-}
-
-/// Keywords none of the three holds.
-const COMMON: [&str; 16] = [
-    "not",
-    "if",
-    "then",
-    "else",
-    "dependentRequired",
-    "dependentSchemas",
-    "dependencies",
-    "minLength",
-    "maxLength",
-    "uniqueItems",
-    "contains",
-    "minContains",
-    "maxContains",
-    "patternProperties",
-    "propertyNames",
-    "minProperties",
-];
-
-impl Provider {
-    fn rules(self) -> Rules {
-        match self {
-            Provider::OpenAi => Rules {
-                provider: self,
-                dropped: &[
-                    "allOf",
-                    "maxProperties",
-                    "unevaluatedProperties",
-                    "unevaluatedItems",
-                    "prefixItems",
-                ],
-                formats: &[
-                    "date-time",
-                    "time",
-                    "date",
-                    "duration",
-                    "email",
-                    "hostname",
-                    "ipv4",
-                    "ipv6",
-                    "uuid",
-                ],
-            },
-            Provider::Anthropic => Rules {
-                provider: self,
-                dropped: &[
-                    "minimum",
-                    "maximum",
-                    "exclusiveMinimum",
-                    "exclusiveMaximum",
-                    "multipleOf",
-                    "maxItems",
-                    "maxProperties",
-                    "unevaluatedProperties",
-                    "unevaluatedItems",
-                    "prefixItems",
-                ],
-                formats: &[
-                    "date-time",
-                    "time",
-                    "date",
-                    "duration",
-                    "email",
-                    "hostname",
-                    "uri",
-                    "ipv4",
-                    "ipv6",
-                    "uuid",
-                ],
-            },
-            Provider::Gemini => Rules {
-                provider: self,
-                dropped: &[
-                    "allOf",
-                    "exclusiveMinimum",
-                    "exclusiveMaximum",
-                    "multipleOf",
-                    "pattern",
-                    "maxProperties",
-                    "unevaluatedProperties",
-                    "unevaluatedItems",
-                ],
-                formats: &["date-time", "date", "time"],
-            },
-        }
-    }
-}
-
 /// `schema` as `provider`'s strict mode takes it, with every change made to fit it. A schema
 /// that already fits comes back as it is, with no change.
 pub fn fit(schema: &Value, provider: Provider) -> Fitted {
@@ -163,9 +47,16 @@ fn fitted(schema: &Value, rules: &Rules, at: &str, changes: &mut Vec<String>) ->
     let Value::Object(said) = schema else {
         return schema.clone();
     };
+    let alone = match rules.lone_unions() {
+        true => lone(said, at, changes),
+        false => None,
+    };
+    let said = alone.as_ref().unwrap_or(said);
     let mut out = Map::new();
     for (key, value) in said {
         let kept = match key.as_str() {
+            "minLength" | "maxLength" if !rules.lengths() => None,
+            "allOf" if rules.lone_unions() && tangled(value) => None,
             _ if rules.dropped.contains(&key.as_str()) || COMMON.contains(&key.as_str()) => None,
             "format"
                 if !value
@@ -209,6 +100,64 @@ fn fitted(schema: &Value, rules: &Rules, at: &str, changes: &mut Vec<String>) ->
         require(&mut out, rules, at, changes);
     }
     Value::Object(out)
+}
+
+/// Whether an `allOf` is of several schemas, one of which is itself a `$ref`, an `anyOf` or an
+/// `allOf`: refused where unions stand alone.
+fn tangled(all: &Value) -> bool {
+    let parts = all.as_array().map_or(&[][..], Vec::as_slice);
+    let nested = |part: &Value| {
+        ["$ref", "anyOf", "oneOf", "allOf"]
+            .iter()
+            .any(|key| part.get(key).is_some())
+    };
+    parts.len() > 1 && parts.iter().any(nested)
+}
+
+/// `said` with its union alone, where a `type` or an object's or a list's keywords stand beside
+/// it: a `type` goes into each branch that says none, which asks the same; beside more, the
+/// union is what is taken out. `None` where nothing stands beside it.
+fn lone(
+    said: &Map<String, Value>,
+    at: &str,
+    changes: &mut Vec<String>,
+) -> Option<Map<String, Value>> {
+    let union = ["anyOf", "oneOf"]
+        .into_iter()
+        .find(|key| said.contains_key(*key))?;
+    let mut out = said.clone();
+    if ["properties", "items", "prefixItems"]
+        .iter()
+        .any(|key| said.contains_key(*key))
+    {
+        for key in ["anyOf", "oneOf"] {
+            if out.remove(key).is_some() {
+                changes.push(format!(
+                    "{at}: `{key}` beside `properties` or `items` is not held: taken out"
+                ));
+            }
+        }
+        return Some(out);
+    }
+    let kind = out.remove("type")?;
+    let mut everywhere = true;
+    for branch in (out.get_mut(union).and_then(Value::as_array_mut).into_iter()).flatten() {
+        let Value::Object(branch) = branch else {
+            continue;
+        };
+        everywhere &= !branch.contains_key("$ref");
+        if !["type", "$ref", "enum", "const"]
+            .iter()
+            .any(|key| branch.contains_key(*key))
+        {
+            branch.insert("type".into(), kind.clone());
+        }
+    }
+    changes.push(match everywhere {
+        true => format!("{at}: `type` beside `{union}` sent in its branches"),
+        false => format!("{at}: `type` beside `{union}` is not held where a branch is a `$ref`"),
+    });
+    Some(out)
 }
 
 /// Each schema of a map of them (`properties`, `$defs`), fitted.
@@ -291,6 +240,21 @@ fn nullable(schema: Value) -> Value {
     let Value::Object(mut said) = schema else {
         return wrapped(schema);
     };
+    // Null among its options or its branches already, with nothing beside them to refuse it.
+    let null = |key: &str, null: Value| {
+        let listed = said.get(key).and_then(Value::as_array);
+        listed.is_some_and(|listed| listed.contains(&null)) && !said.contains_key("type")
+    };
+    if null("enum", Value::Null) || null("anyOf", json!({"type": "null"})) {
+        return Value::Object(said);
+    }
+    // What stands beside the type would refuse null still.
+    if ["const", "anyOf", "$ref"]
+        .iter()
+        .any(|key| said.contains_key(*key))
+    {
+        return wrapped(Value::Object(said));
+    }
     match said.get("type").cloned() {
         Some(Value::String(name)) if name != "null" => {
             said.insert("type".into(), json!([name, "null"]));

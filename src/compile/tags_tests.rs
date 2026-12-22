@@ -1,6 +1,7 @@
 use serde_json::json;
 
 use crate::Schema;
+use crate::node::Node;
 
 /// A union of tool calls, each told by the field `type`.
 fn calls() -> serde_json::Value {
@@ -65,4 +66,20 @@ fn a_tag_with_values_shared_by_branches_tries_each() {
     );
     assert!(schema.matches(&json!({"k": "b", "n": 1})), "the first does");
     assert!(!schema.matches(&json!({"k": "a", "n": "s"})));
+}
+
+#[test]
+fn a_union_whose_first_branch_has_no_tag_is_told_by_the_others() {
+    let branch = |kind: &str| {
+        json!({"allOf": [{"properties": {"on": {"type": "boolean"}}},
+            {"required": ["kind"], "properties": {"kind": {"const": kind}}}]})
+    };
+    let schema = json!({"oneOf": [{"required": ["off"]}, branch("a"), branch("b"), branch("c")]});
+    let schema = Schema::new(&schema);
+    let tagged = |node: &Node| matches!(node, Node::Rules(rules) if rules.one_tag.is_some());
+    assert!(schema.nodes.iter().any(tagged));
+    assert!(schema.matches(&json!({"kind": "b", "on": true})));
+    assert!(schema.matches(&json!({"off": 1})));
+    assert!(!schema.matches(&json!({"kind": "b", "off": 1})));
+    assert!(!schema.matches(&json!({"kind": "d"})));
 }

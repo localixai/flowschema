@@ -378,3 +378,25 @@ fn a_run_reads_ascii_as_it_reads_any_text() {
         }
     }
 }
+
+#[test]
+fn a_schema_out_of_cells_matches_its_patterns_without_a_dfa() {
+    for source in [r"^(a|b)*a(a|b){9}$", r"\b(ab|cd)+\b", "a.*b.*c"] {
+        let (with, without) = (Pattern::new(source), Pattern::within(source, &mut 0));
+        let (with, without) = (with.unwrap(), without.unwrap());
+        for text in [
+            "",
+            "abababababab",
+            "ab cd",
+            "xabcd",
+            "a--b--c",
+            "bbbbbbbbbbbb",
+        ] {
+            assert_eq!(
+                with.is_match(text),
+                without.is_match(text),
+                "{source} on {text:?}"
+            );
+        }
+    }
+}

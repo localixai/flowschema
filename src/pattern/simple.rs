@@ -31,9 +31,9 @@ pub(super) struct Word {
 }
 
 pub(super) struct Run {
-    /// The ASCII characters of the class, bit `c` for `c`, as two words (a shift of one word
-    /// is one instruction; of two, several): most text is checked by them alone.
-    ascii: [u64; 2],
+    /// The ASCII characters of the class, bit `c` for `c`, as four words, the last two empty: a
+    /// byte's word is its two high bits, so a byte past ASCII is of none with nothing asked.
+    ascii: [u64; 4],
     class: Class,
     min: u32,
     max: Option<u32>,
@@ -109,7 +109,7 @@ fn run(branch: &Branch<'_>) -> Option<Run> {
     Some(Run {
         ascii: {
             let half = |bits: u128| u64::try_from(bits & u128::from(u64::MAX)).unwrap_or(0);
-            [half(class.ascii()), half(class.ascii() >> 64)]
+            [half(class.ascii()), half(class.ascii() >> 64), 0, 0]
         },
         class: class.clone(),
         min,
@@ -145,12 +145,22 @@ impl Word {
 }
 
 impl Run {
-    /// Whether the ASCII character `byte` is of the class.
+    /// Whether `byte` is an ASCII character of the class.
     #[inline(always)]
     fn has(&self, byte: u8) -> bool {
-        let [low, high] = self.ascii;
-        let half = if byte < 64 { low } else { high };
-        half >> (byte & 63) & 1 != 0
+        self.ascii[usize::from(byte >> 6)] >> (byte & 63) & 1 != 0
+    }
+
+    /// Whether `text` is the whole run, all of it ASCII: most texts that match a run held at
+    /// both ends are, and are told so with one pass. `false` says only that the rest decides.
+    #[inline(always)]
+    pub(super) fn plainly(&self, text: &str) -> bool {
+        let bytes = text.as_bytes();
+        self.start
+            && self.end
+            && u32::try_from(bytes.len())
+                .is_ok_and(|len| len >= self.min && self.max.is_none_or(|max| len <= max))
+            && bytes.iter().all(|byte| self.has(*byte))
     }
 
     fn is_match(&self, text: &str) -> bool {
@@ -166,7 +176,7 @@ impl Run {
         // The whole of a text of ASCII alone, as most are: each byte is a character, asked of
         // the class's bits in one tight pass, and the text's length is its count.
         if whole {
-            let strays = |byte: &u8| *byte >= 0x80 || !self.has(*byte);
+            let strays = |byte: &u8| !self.has(*byte);
             match bytes.iter().position(strays).and_then(|at| bytes.get(at)) {
                 None => return u32::try_from(bytes.len()).is_ok_and(|len| len <= max),
                 Some(byte) if *byte < 0x80 => return false,
@@ -177,7 +187,7 @@ impl Run {
         // A run not held at both ends, in a text of ASCII alone: one tight pass, with only the
         // run's length kept.
         if !whole && text.is_ascii() {
-            let (min, [low, high]) = (self.min, self.ascii);
+            let min = self.min;
             // Held at its start, the run is the text's first characters; at its end, its last.
             if self.start {
                 let lead = bytes.iter().take_while(|byte| self.has(**byte)).count();
@@ -185,9 +195,8 @@ impl Run {
             }
             let mut count: u32 = 0;
             for &byte in bytes {
-                let half = if byte < 64 { low } else { high };
                 // One more where the byte is of the class, none where it is not, with no branch.
-                count = count.saturating_add(1) * u32::from(half >> (byte & 63) & 1 != 0);
+                count = count.saturating_add(1) * u32::from(self.has(byte));
                 if !self.end && count >= min {
                     return true;
                 }

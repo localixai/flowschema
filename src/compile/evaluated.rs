@@ -11,6 +11,9 @@ use crate::node::{Node, Rules};
 
 /// How deep `$ref`s and `allOf`s are followed: a loop of them settles nothing.
 const DEPTH: usize = 16;
+/// How many of them are read for one schema: parts that each name the next ones many times over
+/// are left to the walk.
+const STEPS: usize = 1024;
 
 /// Which of a data value's parts are counted.
 #[derive(Clone, Copy)]
@@ -24,8 +27,20 @@ pub(crate) fn settle(nodes: &mut [Node]) {
     let settled = |nodes: &[Node], rules: &Rules| {
         let asks = rules.unevaluated_fields.is_some() || rules.unevaluated_items.is_some();
         asks.then(|| {
-            let fields = takes_all(nodes, rules, Of::Fields, DEPTH, Asker::Itself);
-            let items = takes_all(nodes, rules, Of::Items, DEPTH, Asker::Itself);
+            let fields = takes_all(
+                nodes,
+                rules,
+                Of::Fields,
+                (DEPTH, &mut STEPS.clone()),
+                Asker::Itself,
+            );
+            let items = takes_all(
+                nodes,
+                rules,
+                Of::Items,
+                (DEPTH, &mut STEPS.clone()),
+                Asker::Itself,
+            );
             (fields, items)
         })
     };
@@ -43,7 +58,13 @@ enum Asker {
 }
 
 /// Whether `rules`, or what they apply to every value, take every field or item of one.
-fn takes_all(nodes: &[Node], rules: &Rules, of: Of, depth: usize, asker: Asker) -> bool {
+fn takes_all(
+    nodes: &[Node],
+    rules: &Rules,
+    of: Of,
+    (depth, steps): (usize, &mut usize),
+    asker: Asker,
+) -> bool {
     let nested = asker == Asker::Applied;
     let here = match of {
         Of::Fields => {
@@ -55,9 +76,13 @@ fn takes_all(nodes: &[Node], rules: &Rules, of: Of, depth: usize, asker: Asker) 
                 || (nested && rules.unevaluated_items.is_some())
         }
     };
+    *steps = steps.saturating_sub(1);
     here || depth > 0
+        && *steps > 0
         && (rules.reference.iter().chain(rules.all_of.iter())).any(|id| match nodes.get(*id) {
-            Some(Node::Rules(applied)) => takes_all(nodes, applied, of, depth - 1, Asker::Applied),
+            Some(Node::Rules(applied)) => {
+                takes_all(nodes, applied, of, (depth - 1, steps), Asker::Applied)
+            }
             Some(Node::Any | Node::Never | Node::Types(..)) | None => false,
         })
 }

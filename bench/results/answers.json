@@ -1,21 +1,21 @@
 {
   "invalid": {
-    "answers": 22979,
-    "fewer": 21071,
-    "jsonschema": 48714469.2249728,
-    "more": 958,
-    "ours": 30033912.2949975
+    "answers": 22976,
+    "fewer": 17886,
+    "jsonschema": 37127762.01000909,
+    "more": 2478,
+    "ours": 28084399.090012223
   },
   "schemas": {
-    "all": 9779,
-    "fewer": 9408,
-    "more": 150
+    "all": 9776,
+    "fewer": 8419,
+    "more": 557
   },
   "valid": {
-    "answers": 13937,
-    "fewer": 13354,
-    "jsonschema": 55758659.314984076,
-    "more": 244,
-    "ours": 34100543.12499976
+    "answers": 13932,
+    "fewer": 12025,
+    "jsonschema": 44475346.62500392,
+    "more": 834,
+    "ours": 33209532.680006634
   }
 }

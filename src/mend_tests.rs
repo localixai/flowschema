@@ -37,3 +37,38 @@ fn nothing_is_guessed() {
     assert_eq!(schema.mend(&mut data), Vec::<String>::new());
     assert_eq!(data, written);
 }
+
+#[test]
+fn an_option_in_another_case_is_read_as_the_option() {
+    let schema = Schema::new(&json!({"properties": {
+        "mode": {"enum": ["read", "write"]}, "kind": {"const": "File"},
+        "unit": {"enum": ["m", "M"]}, "name": {"type": "string"}}}));
+    let mut data = json!({"mode": "Read", "kind": "file", "unit": "M", "name": "Read"});
+    let said = schema.mend(&mut data);
+    assert_eq!(
+        data,
+        json!({"mode": "read", "kind": "File", "unit": "M", "name": "Read"})
+    );
+    assert_eq!(
+        said,
+        [
+            r#"data.kind: "file" read as "File""#,
+            r#"data.mode: "Read" read as "read""#
+        ]
+    );
+    // Two options differ by case alone: neither is guessed.
+    let either = Schema::new(&json!({"enum": ["ab", "AB"]}));
+    let mut data = json!("Ab");
+    assert!(either.mend(&mut data).is_empty());
+}
+
+#[test]
+fn null_is_left_out_only_where_the_field_is_optional_and_may_not_be_null() {
+    let schema = Schema::new(&json!({"required": ["a"], "properties": {
+        "a": {"type": "integer"}, "b": {"type": "integer"}, "c": {"type": ["integer", "null"]},
+        "d": {}}}));
+    let mut data = json!({"a": null, "b": null, "c": null, "d": null, "e": null});
+    let said = schema.mend(&mut data);
+    assert_eq!(data, json!({"a": null, "c": null, "d": null, "e": null}));
+    assert_eq!(said, ["data.b: null left out, as the field is optional"]);
+}

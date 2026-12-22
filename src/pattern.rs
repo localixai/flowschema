@@ -26,6 +26,9 @@ const POSITIONS: usize = 512;
 /// The positions an automaton built only for its DFA holds; a pattern with more, or with no DFA,
 /// goes to `regex-lite`.
 const DFA_POSITIONS: usize = 4096;
+/// The cells the DFAs of one schema's patterns may take to build between them: sixteen of the
+/// largest. A schema of a thousand patterns made to be slow to build runs the rest without one.
+pub(crate) const CELLS: usize = 1 << 22;
 
 /// A `pattern` compiled once: ECMA-262 syntax, as JSON Schema says.
 pub(crate) struct Pattern {
@@ -38,9 +41,9 @@ pub(crate) struct Pattern {
 
 enum Engine {
     Simple(Simple),
-    Narrow(Automaton<u64>),
-    Wide(Automaton<u128>),
-    // Boxed: their sets are several words each, the engine stays small.
+    // Boxed: an automaton is a kilobyte and more, and most patterns need none.
+    Narrow(Box<Automaton<u64>>),
+    Wide(Box<Automaton<u128>>),
     Wider(Box<Automaton<[u64; 4]>>),
     Widest(Box<Automaton<[u64; 8]>>),
     Table(Box<Lean>),
@@ -88,14 +91,20 @@ impl fmt::Display for Unsupported {
 }
 
 impl Pattern {
-    /// `Err` with why for a pattern that is not a valid ECMA-262 regex, or one this matcher
-    /// cannot check (a back-reference, a lookaround, `\p{..}`): the integrator reports those.
+    #[cfg(test)]
     pub(crate) fn new(source: &str) -> Result<Self, Unsupported> {
+        Self::within(source, &mut CELLS.clone())
+    }
+
+    /// `source` compiled, its DFA of at most the `cells` its schema has left; `Err` with why for
+    /// a pattern that is not a valid ECMA-262 regex, or one this matcher
+    /// cannot check (a back-reference, a lookaround, `\p{..}`): the integrator reports those.
+    pub(crate) fn within(source: &str, cells: &mut usize) -> Result<Self, Unsupported> {
         let node = parse::parse(source)?;
         let simple = shape::branches(&node).and_then(|branches| simple::simple(&branches));
         let engine = match simple {
             Some(simple) => Engine::Simple(simple),
-            None => automaton(&node).map_or_else(|| lite(&node), Ok)?,
+            None => automaton(&node, cells).map_or_else(|| lite(&node), Ok)?,
         };
         Ok(Self {
             engine,
@@ -106,6 +115,12 @@ impl Pattern {
     /// Whether the pattern matches anywhere in `text` (unanchored, as JSON Schema says).
     #[inline]
     pub(crate) fn is_match(&self, text: &str) -> bool {
+        // A text that is one run of a class, as many patterns ask, is told so with no call.
+        if let Engine::Simple(Simple::Run(run)) = &self.engine
+            && run.plainly(text)
+        {
+            return true;
+        }
         let bytes = text.as_bytes();
         let apart = |end: Option<u8>, byte: Option<&u8>| end.is_some_and(|end| byte != Some(&end));
         !apart(self.ends.0, bytes.first()) && !apart(self.ends.1, bytes.last()) && self.run(text)
@@ -168,30 +183,30 @@ pub(crate) fn is_regex(text: &str) -> bool {
 }
 
 /// The position automaton of `node`, sized to its positions, unless it has too many.
-fn automaton(node: &parse::Node) -> Option<Engine> {
+fn automaton(node: &parse::Node, cells: &mut usize) -> Option<Engine> {
     let positions = glushkov::positions(slice::from_ref(node));
     // `\b` and `\B` are read by the DFA alone.
     if glushkov::bounded(node) {
-        return table(node, positions);
+        return table(node, positions, cells);
     }
     match positions {
-        0..=64 => Some(Engine::Narrow(Automaton::new(node))),
-        65..=128 => Some(Engine::Wide(Automaton::new(node))),
-        129..=256 => Some(Engine::Wider(Box::new(Automaton::new(node)))),
-        257..=POSITIONS => Some(Engine::Widest(Box::new(Automaton::new(node)))),
+        0..=64 => Some(Engine::Narrow(Box::new(Automaton::within(node, cells)))),
+        65..=128 => Some(Engine::Wide(Box::new(Automaton::within(node, cells)))),
+        129..=256 => Some(Engine::Wider(Box::new(Automaton::within(node, cells)))),
+        257..=POSITIONS => Some(Engine::Widest(Box::new(Automaton::within(node, cells)))),
         // Past what is simulated well, only the DFA is worth its build.
-        _ => table(node, positions),
+        _ => table(node, positions, cells),
     }
 }
 
 /// The DFA alone of `node`'s automaton of `positions`, when it has one.
-fn table(node: &parse::Node, positions: usize) -> Option<Engine> {
+fn table(node: &parse::Node, positions: usize, cells: &mut usize) -> Option<Engine> {
     let lean = match positions {
-        0..=64 => Lean::new::<u64>(node),
-        65..=128 => Lean::new::<u128>(node),
-        129..=256 => Lean::new::<[u64; 4]>(node),
-        257..=POSITIONS => Lean::new::<[u64; 8]>(node),
-        _ if positions <= DFA_POSITIONS => Lean::new::<[u64; 64]>(node),
+        0..=64 => Lean::new::<u64>(node, cells),
+        65..=128 => Lean::new::<u128>(node, cells),
+        129..=256 => Lean::new::<[u64; 4]>(node, cells),
+        257..=POSITIONS => Lean::new::<[u64; 8]>(node, cells),
+        _ if positions <= DFA_POSITIONS => Lean::new::<[u64; 64]>(node, cells),
         _ => None,
     };
     lean.map(|lean| Engine::Table(Box::new(lean)))

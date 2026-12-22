@@ -10,6 +10,7 @@ mod keywords;
 mod kinds;
 mod leaves;
 mod read;
+mod revisits;
 pub(crate) mod tags;
 mod unions;
 
@@ -35,6 +36,8 @@ pub(crate) struct Compiled {
     pub(crate) nodes: Vec<Node>,
     pub(crate) patterns: Vec<Box<str>>,
     pub(crate) notes: Vec<&'static str>,
+    /// Whether a check of it could walk a node too often, and counts (`revisits`).
+    pub(crate) counted: bool,
     pub(crate) draft: Draft,
 }
 
@@ -49,15 +52,22 @@ pub(crate) fn compile(root: &Value, documents: &[(String, Value)]) -> Compiled {
         index: None,
         nodes: vec![],
         unions: false,
+        unevaluated: false,
         refs: HashMap::new(),
+        landed: vec![],
         patterns: vec![],
         notes: vec![],
     };
     compiler.node(root, BASE);
+    // What a reference landed on is built here, one after another and never inside the node
+    // that refers to it: a schema of ten thousand `$ref`s in a row takes no more stack than one.
+    while let Some((id, target, base)) = compiler.landed.pop() {
+        compiler.fill(id, target, &base);
+    }
     tags::mark(&mut compiler.nodes);
     kinds::fold(&mut compiler.nodes);
     evaluated::settle(&mut compiler.nodes);
-    flatten::settle(&mut compiler.nodes, !compiler.refs.is_empty());
+    flatten::settle(&mut compiler.nodes, compiler.index.is_some());
     // Now that every node says what it is: the way a quick walk takes through each (a
     // union of names is told by its list inside its own way, found next).
     for node in &mut compiler.nodes {
@@ -76,32 +86,36 @@ pub(crate) fn compile(root: &Value, documents: &[(String, Value)]) -> Compiled {
             }
         }
     }
+    // Only a `$ref` names a node twice, and only `unevaluated*` asks one twice.
+    let counted =
+        (compiler.index.is_some() || compiler.unevaluated) && revisits::guard(&mut compiler.nodes);
     Compiled {
         nodes: compiler.nodes,
         patterns: compiler.patterns,
         notes: compiler.notes,
+        counted,
         draft,
     }
 }
 
 /// One pass over the built nodes (`tags::mark`, `kinds::fold`, `evaluated::settle`): what
-/// `find` finds in each node's rules, all found before `put` gives any of it, so the pass reads
-/// the nodes as they stood. Whether it found any.
+/// `find` finds in each node's rules, given to it by `put` at once. The last node first: what a
+/// node holds is mostly built after it, so most of what one finds stands on is found by then.
+/// Whether it found any.
 fn each<T>(
     nodes: &mut [Node],
     find: impl Fn(&[Node], &Rules) -> Option<T>,
     put: impl Fn(&mut Rules, T),
 ) -> bool {
-    let found: Vec<(usize, T)> = (nodes.iter().enumerate())
-        .filter_map(|(at, node)| match node {
-            Node::Rules(rules) => find(nodes, rules).map(|it| (at, it)),
-            Node::Any | Node::Never | Node::Types(..) => None,
-        })
-        .collect();
-    let any = !found.is_empty();
-    for (at, it) in found {
-        if let Some(Node::Rules(rules)) = nodes.get_mut(at) {
-            put(rules, it);
+    let mut any = false;
+    for at in (0..nodes.len()).rev() {
+        let found = match nodes.get(at) {
+            Some(Node::Rules(rules)) => find(nodes, rules),
+            Some(Node::Any | Node::Never | Node::Types(..)) | None => None,
+        };
+        if let (Some(found), Some(Node::Rules(rules))) = (found, nodes.get_mut(at)) {
+            any = true;
+            put(rules, found);
         }
     }
     any
@@ -119,8 +133,12 @@ struct Compiler<'j> {
     nodes: Vec<Node>,
     /// Whether any node is a union and nothing else: only then are unions of names looked for.
     unions: bool,
+    /// Whether any node asks what the rest of it left unevaluated.
+    unevaluated: bool,
     /// Each schema a `$ref` landed on, by its address: landed on again, it is the same node.
     refs: HashMap<usize, Id>,
+    /// What references landed on that is not built yet: its place, and the base it is read with.
+    landed: Vec<(Id, &'j Value, String)>,
     patterns: Vec<Box<str>>,
     notes: Vec<&'static str>,
 }
@@ -138,6 +156,12 @@ impl<'j> Compiler<'j> {
     fn node(&mut self, schema: &'j Value, base: &str) -> Id {
         let id = self.nodes.len();
         self.nodes.push(Node::Any);
+        self.fill(id, schema, base);
+        id
+    }
+
+    /// `schema`'s node built in its place, `id`.
+    fn fill(&mut self, id: Id, schema: &'j Value, base: &str) {
         let node = match schema {
             Value::Bool(false) => Node::Never,
             Value::Object(rules) => {
@@ -156,7 +180,6 @@ impl<'j> Compiler<'j> {
         if let Some(slot) = self.nodes.get_mut(id) {
             *slot = node;
         }
-        id
     }
 
     fn note(&mut self, what: &'static str) {
@@ -165,25 +188,35 @@ impl<'j> Compiler<'j> {
         }
     }
 
-    /// The node a reference lands on, compiled once; none (noted) where it lands outside the
-    /// document.
+    /// The place of the node a reference lands on, built once and later (`landed`); none (noted)
+    /// where it lands outside the document.
     fn reference(&mut self, text: &str, base: &str) -> Option<Id> {
         let Some((target, landed)) = self.index().find(&uri::resolve(base, text)) else {
             self.note("$ref outside the schema");
             return None;
         };
+        // The root is built already: it is the first node.
+        if std::ptr::eq(target, self.root) {
+            return Some(0);
+        }
         let address = std::ptr::from_ref(target) as usize;
         if let Some(id) = self.refs.get(&address) {
             return Some(*id);
         }
-        self.refs.insert(address, self.nodes.len());
-        Some(self.node(target, &landed))
+        let id = self.nodes.len();
+        self.nodes.push(Node::Any);
+        self.refs.insert(address, id);
+        self.landed.push((id, target, landed));
+        Some(id)
     }
 
     fn many(&mut self, schemas: Option<&'j Value>, base: &str) -> Box<[Id]> {
         let schemas = schemas
             .and_then(Value::as_array)
             .map_or(&[][..], Vec::as_slice);
+        if schemas.is_empty() {
+            return Box::default();
+        }
         schemas
             .iter()
             .map(|schema| self.node(schema, base))
@@ -297,6 +330,7 @@ impl<'j> Compiler<'j> {
         // types first, so a leaf found here is never asked of it.
         built.leaf = leaves::leaf(&built);
         built.lane = leaves::lane(&built);
+        self.unevaluated |= built.unevaluated_fields.is_some() || built.unevaluated_items.is_some();
         self.unions |= matches!(built.lane, Lane::Union | Lane::Both);
         built
     }

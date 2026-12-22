@@ -11,8 +11,8 @@ commit=$(git describe --always --dirty=' with changes not yet committed' 2>/dev/
     echo "# The latest run"
     echo
     echo "$(date +%Y-%m-%d), flowschema $commit, on $machine ($system)," \
-        "$(rustc --version | cut -d' ' -f1-2), against jsonschema 0.60."
-    echo "Each check's time is the median of 31 rounds; allocations are counted exactly."
+        "$(rustc --version | cut -d' ' -f1-2), against jsonschema $(sed -n '/^name = "jsonschema"$/{n;s/version = "\(.*\)\.[0-9]*"/\1/p;}' Cargo.lock)."
+    echo "Each check's time is the fastest of 200 rounds; allocations are counted exactly."
     for part in micro suite corpus size; do
         echo
         case $part in

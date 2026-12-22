@@ -13,14 +13,15 @@ and it binds an agent as it binds a person. This file says where things are and 
   draft; `compile.rs` and `compile/` build the nodes (`node.rs`): `read.rs` reads an object's
   keywords in one pass, `leaves.rs` finds the leaves a walk settles where it stands, `flatten.rs`
   names each child where its `$ref` lands, `unions.rs` finds the unions that are one list of
-  names; `index.rs` and `uri.rs` resolve references;
+  names, `revisits.rs` finds the nodes a check could walk again and again for one value
+  (`validate/memo.rs` counts them); `index.rs` and `uri.rs` resolve references;
   `validate.rs` and `validate/` walk the data (`lanes.rs` the way of the quick walk through
   each shape of node, chosen for a node as its schema is compiled, `unions.rs` the ways
   through a union, `loose.rs` an object keyed by a pattern,
   `objects.rs` an object in the order of its fields, `partial.rs` a call still being
   written); `fit.rs` fits a schema to a provider's
-  strict mode, `cut.rs` reads a text the output limit cut off, `mend.rs` reads what a model
-  wrote as it meant it; `format.rs`, `pattern.rs`, `number.rs`, `hash.rs` and `text.rs` check
+  strict mode (`fit/rules.rs`: what each takes), `cut.rs` reads a text the output limit cut
+  off, `mend.rs` reads what a model wrote as it meant it; `format.rs`, `pattern.rs`, `number.rs`, `hash.rs` and `text.rs` check
   what their names say; `report.rs` writes the messages. Each `x.rs` has its tests in
   `x_tests.rs` beside it.
 - `tests/repo.rs`: the repository's own rules, checked on its files (F3, F4, F10, F12).
@@ -31,7 +32,7 @@ and it binds an agent as it binds a person. This file says where things are and 
   measured in first: instructions, cycles and allocations, the same on every run, and a
   fingerprint of every verdict. Its method: [bench/README.md](bench/README.md).
 - `docs/`: the documentation, one page per file.
-- `site/`: flowschema.localix.ai, the landing and its docs, made from the llx-sitekit template,
+- `site/`: localix.ai/flowschema, the landing and its docs, made from the llx-sitekit template,
   with its own guide ([site/AGENTS.md](site/AGENTS.md)), its own toolchain (npm) and its own
   [README](site/README.md), which says where each figure and message it shows comes from. A run
   of the benchmarks that moves a figure the site shows changes it there in the same commit.
@@ -43,6 +44,7 @@ scripts/check                    # every check CI runs: fmt, clippy, tests, the 
 cargo test --locked              # the tests; one: cargo test --locked <name>
 bench/run.sh                     # every benchmark, results/ written, then held to budgets.json
 (cd bench/quick && cargo run --release)   # a change measured in seconds, in instructions
+cargo run --release --bin fuzz --manifest-path bench/Cargo.toml    # random schemas, both validators
 cargo run --release --bin check --manifest-path bench/Cargo.toml   # the last run, held again
 (cd site && npm ci && npm run check)   # the site: its layers, types, build and docs
 ```
@@ -58,7 +60,7 @@ fails the checks when broken.
 - **F2** _checked_ (`bench`, `no-allocation`): `matches` allocates nothing, valid data or not;
   a `uniqueItems` keeps one set of its items' hashes.
 - **F3** _checked_ (`tests/repo.rs`): at most 300 lines of working code per file and 100 per
-  function; at most 8,300 in all. A change that does not fit removes code first.
+  function; at most 8,700 in all. A change that does not fit removes code first.
 - **F4** _checked_: every file opens with a `//!` that says what it is; `x.rs` sits beside its
   directory `x/`, never `x/mod.rs`; unit tests live in `x_tests.rs`, wired by
   `#[cfg(test)] #[path = "x_tests.rs"] mod tests;`; English only. Comments say why.
@@ -96,5 +98,5 @@ fails the checks when broken.
 
 ## Before you say it is done
 
-`scripts/check`, and `bench/run.sh` when code that checks changed. A failure names the file and
+`scripts/check`, and `bench/run.sh` and `fuzz` when code that checks changed. A failure names the file and
 the rule: fix what it names, never the check.

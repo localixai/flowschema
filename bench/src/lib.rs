@@ -1,4 +1,4 @@
-//! What the benchmarks share: a counting allocator, a timer that takes the median of many rounds,
+//! What the benchmarks share: a counting allocator, a timer that takes the fastest of many rounds,
 //! the reference validator built as ours is (formats asserted), the corpora's places, and where a
 //! run's results are written (`results/`, committed: every figure the README gives comes from
 //! there).
@@ -13,61 +13,83 @@ use std::time::Instant;
 
 use serde_json::Value;
 
-/// A measured call: its median time, and how many allocations one call made.
+/// A measured call: its time, and how many allocations one call made.
 #[derive(Clone, Copy)]
 pub struct Timing {
     pub ns: f64,
     pub allocations: u64,
 }
 
-/// `f` timed: rounds of about 0.2 ms each, the median of 31, after one call that counts what it
-/// allocates. The inputs are fixed, so the counts are the same on every run.
-pub fn measure<T>(mut f: impl FnMut() -> T) -> Timing {
-    let before = allocations();
+/// How many times `f` runs in about `micros`, once at least; the first run, which reads what it
+/// needs into the caches, is not among them.
+fn calls_in<T>(micros: u128, f: &mut impl FnMut() -> T) -> u64 {
     black_box(f());
-    let allocations = allocations() - before;
     let started = Instant::now();
     let mut calls = 0u64;
-    while started.elapsed().as_micros() < 200 {
+    while started.elapsed().as_micros() < micros {
         black_box(f());
         calls += 1;
     }
-    let calls = calls.max(1);
-    let mut rounds: Vec<f64> = (0..31)
-        .map(|_| {
-            let round = Instant::now();
-            for _ in 0..calls {
-                black_box(f());
-            }
-            round.elapsed().as_nanos() as f64 / calls as f64
-        })
-        .collect();
-    rounds.sort_by(f64::total_cmp);
-    Timing {
-        ns: rounds[15],
-        allocations,
-    }
+    calls.max(1)
 }
 
-/// `f` timed by its best of five rounds of about a millisecond: steadier where many schemas
-/// are each timed once, as in the corpus.
-pub fn best<T>(mut f: impl FnMut() -> T) -> f64 {
-    let started = Instant::now();
-    let mut calls = 0u64;
-    while started.elapsed().as_micros() < 200 {
+/// One round: `calls` calls of `f`, the time of each in nanoseconds.
+fn round<T>(calls: u64, f: &mut impl FnMut() -> T) -> f64 {
+    let round = Instant::now();
+    for _ in 0..calls {
         black_box(f());
-        calls += 1;
     }
-    let calls = (calls * 5).max(1);
-    (0..5)
-        .map(|_| {
-            let round = Instant::now();
-            for _ in 0..calls {
-                black_box(f());
-            }
-            round.elapsed().as_nanos() as f64 / calls as f64
-        })
-        .fold(f64::INFINITY, f64::min)
+    round.elapsed().as_nanos() as f64 / calls as f64
+}
+
+/// The rounds each check is timed in.
+const ROUNDS: usize = 200;
+
+/// `ours` and `theirs` timed: 200 rounds of about 0.04 ms each, the fastest of each one's, after
+/// one call that counts what it allocates. What else the machine does only ever adds time, so the
+/// fastest round is the one it did not reach; the rounds take turns, so neither has the quieter
+/// minute. The inputs are fixed, so the counts are the same on every run.
+pub fn measure<A, B>(
+    mut ours: impl FnMut() -> A,
+    mut theirs: impl FnMut() -> B,
+) -> (Timing, Timing) {
+    let start = allocations();
+    black_box(ours());
+    let between = allocations();
+    black_box(theirs());
+    let counts = (between - start, allocations() - between);
+    let (a, b) = fastest(ROUNDS, &mut ours, &mut theirs);
+    let timing = |ns, allocations| Timing { ns, allocations };
+    (timing(a, counts.0), timing(b, counts.1))
+}
+
+/// `ours` and `theirs` timed as `measure` times them, in fewer rounds: for the corpus, where
+/// thousands of schemas are each timed once.
+pub fn best<A, B>(mut ours: impl FnMut() -> A, mut theirs: impl FnMut() -> B) -> (f64, f64) {
+    fastest(ROUNDS / 8, &mut ours, &mut theirs)
+}
+
+fn fastest<A, B>(
+    rounds: usize,
+    ours: &mut impl FnMut() -> A,
+    theirs: &mut impl FnMut() -> B,
+) -> (f64, f64) {
+    let calls = (calls_in(40, ours), calls_in(40, theirs));
+    (0..rounds).fold((f64::INFINITY, f64::INFINITY), |best, _| {
+        let ours = round(calls.0, ours);
+        (best.0.min(ours), best.1.min(round(calls.1, theirs)))
+    })
+}
+
+/// The reference as a table names it: `jsonschema 0.67`, the version this crate is locked to.
+pub fn rival() -> String {
+    let lock = include_str!("../Cargo.lock");
+    let version = lock
+        .split_once("name = \"jsonschema\"\nversion = \"")
+        .and_then(|(_, after)| after.split_once('"'))
+        .map_or("?", |(version, _)| version);
+    let short = version.rsplit_once('.').map_or(version, |(short, _)| short);
+    format!("jsonschema {short}")
 }
 
 /// The reference: `jsonschema` with `format` asserted, as this package checks it.
@@ -134,9 +156,10 @@ pub fn thousands(n: usize) -> String {
     out
 }
 
-/// The machine settled before anything is timed: a second of work, so the scheduler has moved the
-/// process to a fast core and its clock is up when the first measurement starts.
+/// The machine settled before anything is timed: the fast cores asked for, then a second of work,
+/// so the process is on one and its clock is up when the first measurement starts.
 pub fn settle() {
+    fast_cores();
     let started = Instant::now();
     let mut x = 0u64;
     while started.elapsed().as_millis() < 1_000 {

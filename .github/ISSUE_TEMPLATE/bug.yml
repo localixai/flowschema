@@ -29,6 +29,6 @@ body:
     id: version
     attributes:
       label: flowschema version, or the commit
-      placeholder: v0.1.0
+      placeholder: v0.2.0
     validations:
       required: true

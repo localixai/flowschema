@@ -47,6 +47,7 @@ pub(super) fn settle(nodes: &mut [Node]) {
             patterns,
             strict,
             sorted,
+            memo: None,
         };
         let held = (names
             .into_iter()
@@ -167,7 +168,10 @@ fn required(nodes: &[Node], id: Id) -> Option<Branches> {
 
 /// Whether node `id` holds strings it names and nothing else, each of them added to `names`.
 fn named<'n>(nodes: &'n [Node], id: Id, depth: usize, names: &mut Vec<&'n str>) -> bool {
-    let Some(Node::Rules(rules)) = nodes.get(id).filter(|_| depth < DEPTH) else {
+    let Some(Node::Rules(rules)) = nodes
+        .get(id)
+        .filter(|_| depth < DEPTH && names.len() <= MOST)
+    else {
         return false;
     };
     if let Some(target) = rules.alias {

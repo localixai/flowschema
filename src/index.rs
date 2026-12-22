@@ -3,6 +3,7 @@
 //! 2019-09 an id that is only a fragment), and then a JSON pointer inside. Only subschemas are
 //! walked: an `$id` inside data (`enum`, `default`) or an unknown keyword names nothing.
 
+use std::borrow::Cow;
 use std::collections::HashMap;
 
 use serde_json::Value;
@@ -167,7 +168,7 @@ impl<'j> Index<'j> {
         for part in fragment.split('/').skip(1) {
             let part = decode(part)?;
             here = match here {
-                Value::Object(map) => map.get(&part)?,
+                Value::Object(map) => map.get(&*part)?,
                 Value::Array(list) => list.get(part.parse::<usize>().ok()?)?,
                 Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => return None,
             };
@@ -177,7 +178,10 @@ impl<'j> Index<'j> {
 }
 
 /// A pointer's segment as a name: `%XX` decoded, then `~1` and `~0`.
-fn decode(part: &str) -> Option<String> {
+fn decode(part: &str) -> Option<Cow<'_, str>> {
+    if !part.bytes().any(|byte| matches!(byte, b'%' | b'~')) {
+        return Some(Cow::Borrowed(part));
+    }
     let mut bytes = Vec::with_capacity(part.len());
     let mut rest = part.bytes();
     while let Some(byte) = rest.next() {
@@ -191,7 +195,7 @@ fn decode(part: &str) -> Option<String> {
         }
     }
     let text = String::from_utf8(bytes).ok()?;
-    Some(text.replace("~1", "/").replace("~0", "~"))
+    Some(Cow::Owned(text.replace("~1", "/").replace("~0", "~")))
 }
 
 #[cfg(test)]

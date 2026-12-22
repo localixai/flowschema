@@ -52,6 +52,9 @@ jobs:
       - run: rustup toolchain install
       - name: The committed results hold to the budgets
         run: cargo run --locked --quiet --bin check --manifest-path bench/Cargo.toml
+      # Another seed on every run: random schemas and answers, on which both validators must agree.
+      - name: Random schemas are judged as jsonschema judges them
+        run: cargo run --locked --quiet --bin fuzz --manifest-path bench/Cargo.toml -- "$GITHUB_RUN_NUMBER" 20
       - name: docs/ shows the committed results
         run: |
           bench/docs.sh

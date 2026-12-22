@@ -109,13 +109,18 @@ impl<const FULL: bool> Report<'_, FULL> {
         {
             out.push(message());
         }
-        true
+        self.room()
+    }
+
+    /// Whether a message would be kept: with no room left, nothing more is walked to say one.
+    fn room(&self) -> bool {
+        FULL && (self.out.as_ref()).is_some_and(|out| out.len() < MESSAGES)
     }
 
     /// A part's check, its messages kept with these; whether to go on checking.
     pub(crate) fn took(&mut self, ok: bool) -> bool {
         self.ok &= ok;
-        ok || FULL
+        ok || self.room()
     }
 
     /// Whether every failure is said, not only the first.

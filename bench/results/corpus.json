@@ -1,22 +1,22 @@
 {
-  "agreed": 36964,
-  "answers": 36990,
+  "agreed": 36954,
+  "answers": 36982,
   "checkMs": {
-    "jsonschema": 4.214553372179214,
-    "ours": 2.2934335816237037
+    "jsonschema": 4.781012448620985,
+    "ours": 3.278265395854057
   },
   "compileMs": {
-    "jsonschema": 458.73301829413407,
-    "ours": 130.82222742219002
+    "jsonschema": 734.4387444659527,
+    "ours": 221.34629666411988
   },
   "files": 11306,
-  "jsonschemaRight": 36970,
-  "oursRight": 36984,
+  "jsonschemaRight": 36960,
+  "oursRight": 36976,
   "panicked": 0,
-  "refused": 8,
-  "schemas": 11298,
-  "slower": 123,
-  "timed": 9779,
+  "refused": 16,
+  "schemas": 11290,
+  "slower": 414,
+  "timed": 9776,
   "unchecked": {
     "$ref outside the schema": 1,
     "format": 1,

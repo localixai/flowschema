@@ -8,7 +8,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
 
 use flowschema::Schema;
-use flowschema_bench::{counted, data, publish};
+use flowschema_bench::{counted, data, publish, rival};
 use serde_json::{Value, json};
 
 const DRAFTS: [(&str, &str); 5] = [
@@ -69,9 +69,10 @@ fn main() {
     );
     let mut failures = vec![];
     let mut why: std::collections::BTreeMap<&'static str, usize> = Default::default();
-    let mut markdown = String::from(
-        "| draft | flowschema | jsonschema 0.60 | tests left out (a keyword not checked here) |\n\
+    let mut markdown = format!(
+        "| draft | flowschema | {} | tests left out (a keyword not checked here) |\n\
          |---|---|---|---|\n",
+        rival()
     );
     let mut drafts = vec![];
     for (draft, meta) in DRAFTS {

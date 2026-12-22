@@ -24,6 +24,14 @@ pub(crate) struct Tag {
 
 /// How deep a branch's `$ref`s and `allOf`s are followed to find its tag.
 const DEPTH: usize = 8;
+/// How many of them are read for one question asked of a branch: one of parts that each name
+/// the next many times over is left untagged.
+const STEPS: usize = 1024;
+/// How many of the first branch's required fields are tried as the tag.
+const NAMES: usize = 64;
+
+/// How far a question still goes: how deep, and how many more nodes it reads.
+type Reach<'s> = (usize, &'s mut usize);
 
 impl Tag {
     /// The branches of the union `value` can match, in two lists; `None` where the tag says
@@ -62,14 +70,17 @@ pub(crate) fn mark(nodes: &mut [Node]) {
 
 /// The tag of a union of `branches`, where one field settles all but at most one of them.
 fn tag(nodes: &[Node], branches: &[Id]) -> Option<Tag> {
-    let first = *branches.first()?;
     if branches.len() < 3 {
         return None;
     }
     let mut names = vec![];
-    fields(nodes, first, DEPTH, &mut names);
+    // One branch may be the odd one, with no tag: the first and the last are asked.
+    for branch in [branches.first()?, branches.last()?] {
+        fields(nodes, *branch, (DEPTH, &mut STEPS.clone()), &mut names);
+    }
     names.sort_unstable();
     names.dedup();
+    names.truncate(NAMES);
     names
         .into_iter()
         .filter_map(|name| tagged_by(nodes, branches, name))
@@ -83,8 +94,8 @@ fn tagged_by(nodes: &[Node], branches: &[Id], name: &str) -> Option<Tag> {
     let mut untagged = vec![];
     for (place, &branch) in branches.iter().enumerate() {
         let place = u32::try_from(place).ok()?;
-        let values = required(nodes, branch, name, DEPTH)
-            .then(|| strings(nodes, branch, name, DEPTH))
+        let values = required(nodes, branch, name)
+            .then(|| strings(nodes, branch, name))
             .flatten();
         let Some(values) = values else {
             untagged.push(place);
@@ -111,7 +122,7 @@ fn tagged_by(nodes: &[Node], branches: &[Id], name: &str) -> Option<Tag> {
 fn chain<'n>(
     nodes: &'n [Node],
     id: Id,
-    depth: usize,
+    (depth, steps): Reach<'_>,
     each: &mut dyn FnMut(&'n Rules) -> bool,
 ) -> bool {
     let Some(Node::Rules(rules)) = nodes.get(id) else {
@@ -120,18 +131,19 @@ fn chain<'n>(
     if each(rules) {
         return true;
     }
-    let Some(depth) = depth.checked_sub(1) else {
+    *steps = steps.saturating_sub(1);
+    let Some(depth) = depth.checked_sub(1).filter(|_| *steps > 0) else {
         return false;
     };
     let mut next = rules
         .reference
         .into_iter()
         .chain(rules.all_of.iter().copied());
-    next.any(|id| chain(nodes, id, depth, each))
+    next.any(|id| chain(nodes, id, (depth, steps), each))
 }
 
 /// The names of the fields the branch both requires and names in `properties`.
-fn fields<'n>(nodes: &'n [Node], id: Id, depth: usize, out: &mut Vec<&'n str>) {
+fn fields<'n>(nodes: &'n [Node], id: Id, (depth, steps): Reach<'_>, out: &mut Vec<&'n str>) {
     let Some(Node::Rules(rules)) = nodes.get(id) else {
         return;
     };
@@ -143,20 +155,21 @@ fn fields<'n>(nodes: &'n [Node], id: Id, depth: usize, out: &mut Vec<&'n str>) {
                 .map(|field| objects.required_name(field)),
         );
     }
-    if let Some(depth) = depth.checked_sub(1) {
+    *steps = steps.saturating_sub(1);
+    if let Some(depth) = depth.checked_sub(1).filter(|_| *steps > 0) {
         for next in rules
             .reference
             .into_iter()
             .chain(rules.all_of.iter().copied())
         {
-            fields(nodes, next, depth, out);
+            fields(nodes, next, (depth, steps), out);
         }
     }
 }
 
 /// Whether the branch requires the field `name`.
-fn required(nodes: &[Node], id: Id, name: &str, depth: usize) -> bool {
-    chain(nodes, id, depth, &mut |rules| {
+fn required(nodes: &[Node], id: Id, name: &str) -> bool {
+    chain(nodes, id, (DEPTH, &mut STEPS.clone()), &mut |rules| {
         (rules.object.as_ref()).is_some_and(|objects| {
             (objects.required.iter()).any(|field| objects.required_name(field) == name)
         })
@@ -164,13 +177,13 @@ fn required(nodes: &[Node], id: Id, name: &str, depth: usize) -> bool {
 }
 
 /// The strings the branch holds the field `name` to, where its schema there lists only strings.
-fn strings<'n>(nodes: &'n [Node], id: Id, name: &str, depth: usize) -> Option<Vec<&'n str>> {
+fn strings<'n>(nodes: &'n [Node], id: Id, name: &str) -> Option<Vec<&'n str>> {
     let mut found = None;
-    chain(nodes, id, depth, &mut |rules| {
+    chain(nodes, id, (DEPTH, &mut STEPS.clone()), &mut |rules| {
         let field = (rules.object.as_ref())
             .and_then(|objects| (objects.properties.iter()).find(|p| *p.name == *name));
         if let Some(field) = field {
-            found = allowed(nodes, field.id, depth);
+            found = allowed(nodes, field.id);
         }
         found.is_some()
     });
@@ -178,9 +191,9 @@ fn strings<'n>(nodes: &'n [Node], id: Id, name: &str, depth: usize) -> Option<Ve
 }
 
 /// The strings a schema allows, where it allows only a list of them (`const` or `enum`).
-fn allowed(nodes: &[Node], id: Id, depth: usize) -> Option<Vec<&str>> {
+fn allowed(nodes: &[Node], id: Id) -> Option<Vec<&str>> {
     let mut found = None;
-    chain(nodes, id, depth, &mut |rules| {
+    chain(nodes, id, (DEPTH, &mut STEPS.clone()), &mut |rules| {
         found = match (&rules.constant, &rules.options) {
             (Some(Value::String(one)), _) => Some(vec![one.as_str()]),
             (_, Some(Value::Array(options))) => options.iter().map(Value::as_str).collect(),

@@ -22,7 +22,7 @@ assert!(schema.unchecked().is_empty());
 | `mismatches(&self, data: &Value) -> Vec<String>` | Every way `data` does not match, the first twenty; empty when it matches. Each message names where the value is (`data.issues[0].line`), the rule and what the data has. |
 | `unchecked(&self) -> Vec<&'static str>` | The keywords the schema asks for that are not checked, each named once. |
 | `may_match(&self, written: &str) -> bool` | Whether a call still being written can still end in a match: `written` is the text so far, and the answer is false only where no ending mends it. |
-| `mend(&self, data: &mut Value) -> Vec<String>` | `data` read as the model meant it, where the schema leaves no doubt: a number, a boolean or null written as a string, an object or an array sent as a string of JSON. Mended in place; each change said with where. |
+| `mend(&self, data: &mut Value) -> Vec<String>` | `data` read as the model meant it, where the schema leaves no doubt: a number, a boolean or null written as a string, an object or an array sent as a string of JSON; an option of an `enum` in another case; null for an optional field that may not be null, left out. Mended in place; each change said with where. |
 
 A `Schema` is `Send + Sync` and does not change: one compile serves every thread.
 

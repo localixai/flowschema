@@ -63,8 +63,8 @@ pub(super) struct Lean {
 
 impl Lean {
     /// The DFA of `node`'s automaton over sets `B`, unless it has none.
-    pub(super) fn new<B: Bits>(node: &Node) -> Option<Self> {
-        let automaton = Automaton::<B>::new(node);
+    pub(super) fn new<B: Bits>(node: &Node, cells: &mut usize) -> Option<Self> {
+        let automaton = Automaton::<B>::within(node, cells);
         Some(Self {
             always: automaton.always,
             shortest: automaton.shortest,
@@ -121,8 +121,13 @@ fn shortest(node: &Node) -> usize {
 }
 
 impl<B: Bits> Automaton<B> {
-    /// The automaton of `node`, whose `positions` fit in `B`.
+    #[cfg(test)]
     pub(super) fn new(node: &Node) -> Self {
+        Self::within(node, &mut usize::MAX.clone())
+    }
+
+    /// The automaton of `node`, whose `positions` fit in `B`, its DFA of at most `cells`.
+    pub(super) fn within(node: &Node, cells: &mut usize) -> Self {
         let built = build::build::<B>(node);
         let ends = built.ends;
         let (mut chain, mut loops) = (B::none(), B::none());
@@ -177,7 +182,7 @@ impl<B: Bits> Automaton<B> {
             shortest: shortest(node),
             dfa: None,
         };
-        automaton.dfa = Dfa::new(&automaton);
+        automaton.dfa = Dfa::new(&automaton, cells);
         automaton
     }
 

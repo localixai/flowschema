@@ -3,377 +3,377 @@
     {
       "jsonschema": {
         "allocations": 0,
-        "ns": 155.9
+        "ns": 202.70634920634922
       },
       "name": "review verdict, valid",
       "ours": {
         "allocations": 0,
-        "ns": 88.08893280632411
+        "ns": 121.55371900826447
       },
-      "ratio": 1.7698023467121353,
+      "ratio": 1.6676277028806266,
       "valid": true
     },
     {
       "jsonschema": {
         "allocations": 0,
-        "ns": 35.68971885901909
+        "ns": 35.893574297188756
       },
       "name": "review verdict, invalid",
       "ours": {
         "allocations": 0,
-        "ns": 13.283276450511945
+        "ns": 18.656774193548387
       },
-      "ratio": 2.686815936714438,
+      "ratio": 1.9238896244775772,
       "valid": false
     },
     {
       "jsonschema": {
         "allocations": 0,
-        "ns": 44558.4
+        "ns": 59000.0
       },
       "name": "1,000 rows",
       "ours": {
         "allocations": 0,
-        "ns": 20141.7
+        "ns": 23958.0
       },
-      "ratio": 2.2122462354220347,
+      "ratio": 2.462642958510727,
       "valid": true
     },
     {
       "jsonschema": {
         "allocations": 0,
-        "ns": 155396.0
+        "ns": 41042.0
       },
       "name": "500 objects × 20 fields",
       "ours": {
         "allocations": 0,
-        "ns": 20768.555555555555
+        "ns": 27125.0
       },
-      "ratio": 7.482272880476361,
+      "ratio": 1.5130691244239631,
       "valid": true
     },
     {
       "jsonschema": {
         "allocations": 7,
-        "ns": 10170.85
+        "ns": 12521.0
       },
       "name": "tree of 511 nodes by `$ref`",
       "ours": {
         "allocations": 0,
-        "ns": 3972.531914893617
+        "ns": 5325.0
       },
-      "ratio": 2.560294094017964,
+      "ratio": 2.3513615023474177,
       "valid": true
     },
     {
       "jsonschema": {
         "allocations": 0,
-        "ns": 3914.2156862745096
+        "ns": 2412.1111111111113
       },
       "name": "64 tool calls, `oneOf` of 8",
       "ours": {
         "allocations": 0,
-        "ns": 1242.3986486486488
+        "ns": 1628.952380952381
       },
-      "ratio": 3.1505311846016446,
+      "ratio": 1.4807744777050205,
       "valid": true
     },
     {
       "jsonschema": {
         "allocations": 1,
-        "ns": 4553.977272727273
+        "ns": 6031.25
       },
       "name": "`uniqueItems`, 1,000 strings",
       "ours": {
         "allocations": 1,
-        "ns": 2816.5373134328356
+        "ns": 3400.0
       },
-      "ratio": 1.6168709184174879,
+      "ratio": 1.7738970588235294,
       "valid": true
     },
     {
       "jsonschema": {
         "allocations": 0,
-        "ns": 6.0253512200274635
+        "ns": 7.114329268292683
       },
       "name": "`enum` of 1,000, the last",
       "ours": {
         "allocations": 0,
-        "ns": 4.500250475904218
+        "ns": 6.371837183718372
       },
-      "ratio": 1.3388924132754663,
+      "ratio": 1.1165271589913757,
       "valid": true
     },
     {
       "jsonschema": {
         "allocations": 0,
-        "ns": 9.478424801005445
+        "ns": 12.362481315396114
       },
       "name": "`format: date-time`",
       "ours": {
         "allocations": 0,
-        "ns": 6.1233108108108105
+        "ns": 8.08720112517581
       },
-      "ratio": 1.5479248226745446,
+      "ratio": 1.5286476896081105,
       "valid": true
     },
     {
       "jsonschema": {
         "allocations": 1,
-        "ns": 79.59937888198758
+        "ns": 118.24324324324324
       },
       "name": "`format: email`",
       "ours": {
         "allocations": 0,
-        "ns": 19.66342921180426
+        "ns": 27.571216617210684
       },
-      "ratio": 4.048092427042321,
+      "ratio": 4.288648008714736,
       "valid": true
     },
     {
       "jsonschema": {
         "allocations": 0,
-        "ns": 3.9834259727134915
+        "ns": 4.282071097372488
       },
       "name": "`format: uuid`",
       "ours": {
         "allocations": 0,
-        "ns": 3.174301242236025
+        "ns": 3.8679245283018866
       },
-      "ratio": 1.2548985331674152,
+      "ratio": 1.107072039808497,
       "valid": true
     },
     {
       "jsonschema": {
         "allocations": 0,
-        "ns": 6.557202260368909
+        "ns": 8.233624454148472
       },
       "name": "`format: ipv4`",
       "ours": {
         "allocations": 0,
-        "ns": 4.684900675212839
+        "ns": 4.973834832379395
       },
-      "ratio": 1.3996459508868904,
+      "ratio": 1.6553875895813879,
       "valid": true
     },
     {
       "jsonschema": {
         "allocations": 0,
-        "ns": 21.00480241492865
+        "ns": 27.791374122367102
       },
       "name": "`format: uri`",
       "ours": {
         "allocations": 0,
-        "ns": 13.65317587709241
+        "ns": 17.756521739130434
       },
-      "ratio": 1.5384554190187323,
+      "ratio": 1.5651361528267467,
       "valid": true
     },
     {
       "jsonschema": {
-        "allocations": 3,
-        "ns": 84.11278586278586
+        "allocations": 4,
+        "ns": 139.97752808988764
       },
       "name": "`format: regex`, `^[a-z]+\\d$`",
       "ours": {
         "allocations": 0,
-        "ns": 52.52471751412429
+        "ns": 78.125
       },
-      "ratio": 1.6013943500061147,
+      "ratio": 1.7917123595505617,
       "valid": true
     },
     {
       "jsonschema": {
-        "allocations": 3,
-        "ns": 78.78286937901498
+        "allocations": 4,
+        "ns": 115.86301369863014
       },
       "name": "`format: regex`, `^\\p{L}+$`",
       "ours": {
         "allocations": 0,
-        "ns": 46.47352941176471
+        "ns": 69.17808219178082
       },
-      "ratio": 1.6952202764929494,
+      "ratio": 1.674851485148515,
       "valid": true
     },
     {
       "jsonschema": {
-        "allocations": 3,
-        "ns": 62.236927515326364
+        "allocations": 4,
+        "ns": 122.46236559139786
       },
       "name": "`format: regex`, `^\\P{ASCII}+$`",
       "ours": {
         "allocations": 0,
-        "ns": 51.846100759144235
+        "ns": 77.34986945169713
       },
-      "ratio": 1.2004167450210703,
+      "ratio": 1.5832265323714896,
       "valid": true
     },
     {
       "jsonschema": {
-        "allocations": 3,
-        "ns": 64.76466193500187
+        "allocations": 4,
+        "ns": 123.49090909090908
       },
       "name": "`format: regex`, `[\\P{Letter}]`",
       "ours": {
         "allocations": 0,
-        "ns": 45.51539448364336
+        "ns": 66.18846153846154
       },
-      "ratio": 1.4229177329941856,
+      "ratio": 1.8657467815466535,
       "valid": true
     },
     {
       "jsonschema": {
-        "allocations": 4,
-        "ns": 78.01351351351352
+        "allocations": 6,
+        "ns": 196.82822085889572
       },
       "name": "`format: regex`, `(?=a)b`",
       "ours": {
         "allocations": 0,
-        "ns": 54.315668202764975
+        "ns": 77.25
       },
-      "ratio": 1.4362985137600164,
+      "ratio": 2.5479381340957374,
       "valid": true
     },
     {
       "jsonschema": {
-        "allocations": 4,
-        "ns": 79.91322701688556
+        "allocations": 6,
+        "ns": 190.80373831775702
       },
       "name": "`format: regex`, `(a)\\1`",
       "ours": {
         "allocations": 0,
-        "ns": 54.01767039307609
+        "ns": 89.51953125
       },
-      "ratio": 1.4793904741795145,
+      "ratio": 2.1314202124774533,
       "valid": true
     },
     {
       "jsonschema": {
         "allocations": 7,
-        "ns": 126.04878048780488
+        "ns": 212.5
       },
       "name": "`format: regex`, `(?<n>a)\\k<n>`",
       "ours": {
         "allocations": 0,
-        "ns": 68.9995731967563
+        "ns": 102.52879581151832
       },
-      "ratio": 1.826805219915918,
+      "ratio": 2.072588469590972,
       "valid": true
     },
     {
       "jsonschema": {
         "allocations": 0,
-        "ns": 13.873847572218807
+        "ns": 7.131842713955281
       },
       "name": "`pattern: ^[A-Z]{3}$`",
       "ours": {
         "allocations": 0,
-        "ns": 5.172174622603019
+        "ns": 4.739336492890995
       },
-      "ratio": 2.68240123053627,
+      "ratio": 1.5048188126445643,
       "valid": true
     },
     {
       "jsonschema": {
         "allocations": 0,
-        "ns": 20.807049091889947
+        "ns": 9.663139329805997
       },
       "name": "`pattern: ^\\d{4}-\\d{2}-\\d{2}$`",
       "ours": {
         "allocations": 0,
-        "ns": 7.049769281476599
+        "ns": 9.75609756097561
       },
-      "ratio": 2.951451070400397,
+      "ratio": 0.9904717813051147,
       "valid": true
     },
     {
       "jsonschema": {
         "allocations": 0,
-        "ns": 24.294490183660546
+        "ns": 19.674836601307188
       },
       "name": "`pattern: ^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$`",
       "ours": {
         "allocations": 0,
-        "ns": 13.4045056679581
+        "ns": 10.78234398782344
       },
-      "ratio": 1.8124122429769027,
+      "ratio": 1.824727222904972,
       "valid": true
     },
     {
       "jsonschema": {
         "allocations": 0,
-        "ns": 5.991626660712292
+        "ns": 5.866836301950806
       },
       "name": "`pattern: ^(small|medium|large)$`",
       "ours": {
         "allocations": 0,
-        "ns": 5.185291519434629
+        "ns": 4.96229648671808
       },
-      "ratio": 1.155504302555699,
+      "ratio": 1.1822825011874618,
       "valid": true
     }
   ],
   "compiled": [
     {
       "jsonschema": {
-        "ns": 6501.448275862069
+        "ns": 9375.0
       },
       "name": "review verdict",
       "ours": {
-        "ns": 1287.828947368421
+        "ns": 2020.857142857143
       },
-      "ratio": 5.048378737834148
+      "ratio": 4.639120599462745
     },
     {
       "jsonschema": {
-        "ns": 27333.285714285714
+        "ns": 30334.0
       },
       "name": "tool calls",
       "ours": {
-        "ns": 6436.8387096774195
+        "ns": 8250.0
       },
-      "ratio": 4.246383503938304
+      "ratio": 3.676848484848485
     }
   ],
   "messages": {
     "jsonschema": {
-      "ns": 1656.25
+      "ns": 963.7391304347826
     },
     "ours": {
-      "ns": 614.951768488746
+      "ns": 727.9411764705883
     },
-    "ratio": 2.6933006535947714
+    "ratio": 1.3239244620114186
   },
   "requests": [
     {
       "jsonschema": {
-        "ns": 6544.466666666666
+        "ns": 7104.0
       },
       "name": "review verdict",
       "ours": {
-        "ns": 1253.7123287671234
+        "ns": 1583.3076923076924
       },
-      "ratio": 5.2200704392070305
+      "ratio": 4.486809502987902
     },
     {
       "jsonschema": {
-        "ns": 4049.4791666666665
+        "ns": 4433.2
       },
       "name": "one tool call",
       "ours": {
-        "ns": 542.5916666666667
+        "ns": 655.5555555555555
       },
-      "ratio": 7.463216660779284
+      "ratio": 6.762508474576271
     },
     {
       "jsonschema": {
-        "ns": 10634.277777777777
+        "ns": 11062.5
       },
       "name": "nested models",
       "ours": {
-        "ns": 2585.5810810810813
+        "ns": 3166.714285714286
       },
-      "ratio": 4.112915992304283
+      "ratio": 3.4933685207741236
     }
   ]
 }

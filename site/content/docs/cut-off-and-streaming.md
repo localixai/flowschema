@@ -42,7 +42,7 @@ It asks only what more text cannot change: the kind of a value, a field the sche
 
 ## What a model wrote, read as it meant it
 
-A model writes `"30"` where the schema asks for an integer, or sends an object as a string of JSON. Where the schema leaves no doubt, `mend` makes the value what it was meant to be and says so; where a string is allowed, or the schema is a union, nothing is guessed.
+A model writes `"30"` where the schema asks for an integer, or sends an object as a string of JSON. It writes `"Read"` for the option `read`, or null for an optional field it had nothing for. Where the schema leaves no doubt, `mend` makes the value what it was meant to be and says so; where a string is allowed, where two options differ by case alone, or inside a union, nothing is guessed.
 
 ```rust
 use flowschema::Schema;
@@ -50,13 +50,20 @@ use serde_json::json;
 
 let schema = Schema::new(&json!({"type": "object", "properties": {
     "limit": {"type": "integer"},
+    "mode": {"enum": ["read", "write"]},
+    "note": {"type": "string"},
     "paths": {"type": "array", "items": {"type": "string"}}}}));
-let mut call = json!({"limit": "30", "paths": "[\"src\", \"tests\"]"});
+let mut call = json!({"limit": "30", "mode": "Read", "note": null,
+    "paths": "[\"src\", \"tests\"]"});
 assert!(!schema.matches(&call));
 
 let said = schema.mend(&mut call);
-assert_eq!(call, json!({"limit": 30, "paths": ["src", "tests"]}));
-assert_eq!(said[0], "data.limit: \"30\" read as 30");
+assert_eq!(call, json!({"limit": 30, "mode": "read", "paths": ["src", "tests"]}));
+assert_eq!(said[..3], [
+    r#"data.limit: "30" read as 30"#,
+    r#"data.mode: "Read" read as "read""#,
+    "data.note: null left out, as the field is optional",
+]);
 assert!(schema.matches(&call));
 ```
 

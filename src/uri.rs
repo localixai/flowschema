@@ -50,6 +50,14 @@ fn is_scheme(text: &str) -> bool {
 
 /// `reference` resolved against `base`.
 pub(crate) fn resolve(base: &str, reference: &str) -> String {
+    // A fragment alone (`#/$defs/node`, most references there are) keeps all else of the base.
+    if reference.starts_with('#') {
+        let base = split(base).0;
+        let mut out = String::with_capacity(base.len() + reference.len());
+        out.push_str(base);
+        out.push_str(reference);
+        return out;
+    }
     let (b, r) = (parts(base), parts(reference));
     let (scheme, authority, path, query) = if r.scheme.is_some() {
         (r.scheme, r.authority, dots(r.path), r.query)

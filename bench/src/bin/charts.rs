@@ -8,7 +8,7 @@
 //! each validator is wrong), and what a program takes on. Each panel is scaled to its own longest
 //! bar, and the number beside a bar is the measurement.
 
-use flowschema_bench::{results, shown, thousands};
+use flowschema_bench::{results, rival, shown, thousands};
 use serde_json::Value;
 
 /// Every panel lists the two in this order, so a row means the same library everywhere.
@@ -132,7 +132,7 @@ fn sections() -> Vec<Section> {
         },
         Section {
             title: "Checks, once compiled",
-            note: "one check of what a model wrote, the median of 31 rounds · shorter is better",
+            note: "one check of what a model wrote, the fastest of 200 rounds · shorter is better",
             panels: vec![
                 timed(
                     &micro,
@@ -370,8 +370,9 @@ fn main() {
         r#"<text x="0" y="{foot}" class="note">Each panel has its own scale; the number beside a bar is the measurement. Every figure comes from bench/results/.</text>"#
     ));
     parts.push(format!(
-        r#"<text x="0" y="{}" class="note">Times built for speed (opt-level 3, fat LTO), weight built for size; jsonschema 0.60 with formats asserted as flowschema asserts them.</text>"#,
-        foot + 18.0
+        r#"<text x="0" y="{}" class="note">Times built for speed (opt-level 3, fat LTO), weight built for size; {} with formats asserted as flowschema asserts them.</text>"#,
+        foot + 18.0,
+        rival()
     ));
     let (w, h) = (width + PAD * 2.0, foot + 26.0 + PAD * 2.0);
     let svg = format!(

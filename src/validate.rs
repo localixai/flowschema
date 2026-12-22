@@ -7,6 +7,7 @@ mod containers;
 mod cursor;
 pub(crate) mod lanes;
 mod loose;
+mod memo;
 mod objects;
 mod partial;
 mod scalars;
@@ -22,11 +23,17 @@ use crate::node::{
 use crate::number::{among, json_eq};
 use crate::pattern::Pattern;
 use crate::report::{At, Report, said, short, type_of};
+pub(crate) use memo::Memo;
 use scalars::bounds;
 
 /// The most `$ref`s followed in a row with no step into the data: a schema that refers to
 /// itself ends there.
 pub(crate) const DEPTH: usize = 32;
+
+/// What a `$ref` followed past `DEPTH` says.
+fn too_deep(at: &At<'_>) -> String {
+    said!("{at}: the schema's $ref nests deeper than {DEPTH}")
+}
 
 /// The compiled schema a walk reads.
 pub(crate) struct Walk<'s> {
@@ -37,6 +44,8 @@ pub(crate) struct Walk<'s> {
     pub(crate) strict: bool,
     /// Whether a data object's fields come in the order of their names (serde_json's own map).
     pub(crate) sorted: bool,
+    /// What bounds the check's work, its own; none where the schema has no node to count.
+    pub(crate) memo: Option<&'s Memo>,
 }
 
 impl Walk<'_> {
@@ -65,17 +74,17 @@ impl Walk<'_> {
         // A `$ref` and nothing else is what it lands on: walked there, with nothing after.
         if let Some(target) = rules.alias {
             if refs >= DEPTH {
-                r.no(|| said!("{at}: the schema's $ref nests deeper than {DEPTH}"));
+                r.no(|| too_deep(at));
                 return false;
             }
-            return self.node(target, value, at, r, refs + 1);
+            return self.held(target, value, at, r, refs + 1);
         }
         if let Some(target) = rules.reference {
             if refs >= DEPTH {
-                r.no(|| said!("{at}: the schema's $ref nests deeper than {DEPTH}"));
+                r.no(|| too_deep(at));
                 return false;
             }
-            let ok = self.node(target, value, at, r.part(), refs + 1);
+            let ok = self.held(target, value, at, r.part(), refs + 1);
             if !r.took(ok) {
                 return false;
             }
@@ -94,9 +103,9 @@ impl Walk<'_> {
         // What no other keyword looked at is worked out from all of them: last, and only when
         // the rest held, if quick.
         let _ = (!has(HAS_KIND) || self.kind(rules, value, at, &mut r))
-            && (full || self.own(rules, value, at, &mut r))
+            && (full || self.own(rules, value, at, &mut r, refs))
             && (!has(HAS_COMBINED) || self.combined(rules, value, at, &mut r, refs))
-            && (!full || self.own(rules, value, at, &mut r))
+            && (!full || self.own(rules, value, at, &mut r, refs))
             && self.unevaluated(rules, value, at, &mut r, refs);
         r.ok()
     }
@@ -138,6 +147,7 @@ impl Walk<'_> {
         value: &Value,
         at: &At<'_>,
         r: &mut Report<'_, F>,
+        refs: usize,
     ) -> bool {
         let has = |group: u8| rules.has & group != 0;
         match value {
@@ -149,7 +159,7 @@ impl Walk<'_> {
                 (rules.array.as_ref()).is_none_or(|arrays| self.items(arrays, items, at, r))
             }
             Value::Object(fields) => (rules.object.as_ref())
-                .is_none_or(|objects| self.fields(objects, value, fields, at, r)),
+                .is_none_or(|objects| self.fields(objects, value, fields, at, r, refs)),
             Value::Null | Value::Bool(_) => true,
         }
     }
@@ -169,11 +179,7 @@ impl Walk<'_> {
         refs: usize,
     ) -> bool {
         for id in &rules.all_of {
-            // A quick walk takes each part by its shortest way (`holds`).
-            let ok = match F {
-                true => self.fits(*id, value) || self.node(*id, value, at, r.part(), refs),
-                false => self.holds(*id, value, refs),
-            };
+            let ok = self.held(*id, value, at, r.part(), refs);
             if !r.took(ok) {
                 return false;
             }
@@ -216,10 +222,7 @@ impl Walk<'_> {
         };
         match branch {
             Some(id) => {
-                let ok = match F {
-                    true => self.node(id, value, at, r.part(), refs),
-                    false => self.holds(id, value, refs),
-                };
+                let ok = self.held(id, value, at, r.part(), refs);
                 r.took(ok)
             }
             None => true,

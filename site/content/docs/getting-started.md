@@ -7,7 +7,7 @@ flowschema is a Rust crate that checks JSON against a JSON Schema: a tool call a
 The crate is taken from its repository; it is not on crates.io, and no release is tagged yet.
 
 ```sh
-cargo add flowschema --git https://github.com/localixai/flowschema
+cargo add flowschema --git https://github.com/localixai/flowschema --tag v0.2.0
 cargo add serde_json
 ```
 
@@ -15,7 +15,7 @@ For a build that must not move, pin the commit in `Cargo.toml`:
 
 ```toml
 [dependencies]
-flowschema = { git = "https://github.com/localixai/flowschema", rev = "<a commit>" }
+flowschema = { git = "https://github.com/localixai/flowschema", tag = "v0.2.0" }
 serde_json = "1"
 ```
 

@@ -1,9 +1,9 @@
 //! Typical checks of an LLM's structured answer, each against `jsonschema`: fixed schemas and
-//! data, the median of 31 rounds, exact allocation counts. Writes `results/micro.{json,md}`.
+//! data, the fastest of 200 rounds, exact allocation counts. Writes `results/micro.{json,md}`.
 
 use flowschema::Schema;
 use flowschema_bench::fixtures::{self, checks, issues, verdict};
-use flowschema_bench::{cell, measure, publish, reference, settle, shown};
+use flowschema_bench::{cell, measure, publish, reference, rival, settle, shown};
 use serde_json::{Value, json};
 
 /// The run's rows, as the table and the JSON both say them.
@@ -26,8 +26,7 @@ impl Run {
         };
         let valid = ours.matches(data);
         assert_eq!(valid, theirs.is_valid(data), "{name}: the verdicts differ");
-        let a = measure(|| ours.matches(data));
-        let b = measure(|| theirs.is_valid(data));
+        let (a, b) = measure(|| ours.matches(data), || theirs.is_valid(data));
         self.markdown += &format!(
             "| {} | {} ({} alloc) | {} ({} alloc) | {:.2}x |\n",
             cell(name),
@@ -47,17 +46,18 @@ impl Run {
 fn main() {
     settle();
     let mut run = Run::default();
-    run.markdown += "| check | flowschema | jsonschema 0.60 | flowschema faster by |\n";
+    let rival = rival();
+    run.markdown += &format!("| check | flowschema | {rival} | flowschema faster by |\n");
     run.markdown += "|---|---|---|---|\n";
     for (name, schema, data) in checks() {
         run.row(&name, &schema, &data);
     }
-    run.markdown += "\n| compiled once | flowschema | jsonschema 0.60 | flowschema faster by |\n";
+    run.markdown += &format!("\n| compiled once | flowschema | {rival} | flowschema faster by |\n");
     run.markdown += "|---|---|---|---|\n";
     let mut compiled = vec![];
     for (name, schema) in fixtures::compiled() {
-        let ours = measure(|| Schema::new(&schema)).ns;
-        let b = measure(|| reference(&schema).is_some());
+        let (ours, b) = measure(|| Schema::new(&schema), || reference(&schema).is_some());
+        let ours = ours.ns;
         run.markdown += &format!(
             "| {name} | {} | {} | {:.2}x |\n",
             shown(ours),
@@ -70,12 +70,15 @@ fn main() {
         );
     }
     // What one request costs where its schema comes with it: compiled, then one answer checked.
-    run.markdown += "\n| one request | flowschema | jsonschema 0.60 | flowschema faster by |\n";
+    run.markdown += &format!("\n| one request | flowschema | {rival} | flowschema faster by |\n");
     run.markdown += "|---|---|---|---|\n";
     let mut requests = vec![];
     for (name, schema, answer) in fixtures::requests() {
-        let ours = measure(|| Schema::new(&schema).matches(&answer)).ns;
-        let b = measure(|| reference(&schema).is_some_and(|theirs| theirs.is_valid(&answer)));
+        let (ours, b) = measure(
+            || Schema::new(&schema).matches(&answer),
+            || reference(&schema).is_some_and(|theirs| theirs.is_valid(&answer)),
+        );
+        let ours = ours.ns;
         run.markdown += &format!(
             "| {name}: compiled, one answer checked | {} | {} | {:.2}x |\n",
             shown(ours),
@@ -92,9 +95,11 @@ fn main() {
     let ours = Schema::new(&review);
     let mut messages = Value::Null;
     if let Some(theirs) = reference(&review) {
-        let a = measure(|| ours.mismatches(&broken).len());
         // Both write every message out as text, as the model reads them.
-        let b = measure(|| theirs.iter_errors(&broken).map(|e| e.to_string()).count());
+        let (a, b) = measure(
+            || ours.mismatches(&broken).len(),
+            || theirs.iter_errors(&broken).map(|e| e.to_string()).count(),
+        );
         run.markdown += &format!(
             "\nEvery message of an invalid verdict: flowschema {}, jsonschema {} ({:.2}x).\n",
             shown(a.ns),

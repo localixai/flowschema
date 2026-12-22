@@ -9,106 +9,132 @@
 
 <p align="center">
   <strong>JSON Schema for agents: tool calls and structured output, checked as models write them</strong><br>
-  Drafts 4 to 2020-12 · 2 dependencies · 309 KB · no allocation on a check · a request checked 7.5× faster than jsonschema
+  A Rust crate · drafts 4 to 2020-12 · 2 dependencies · no allocation on a check
 </p>
 
 <p align="center">
   <a href="https://github.com/localixai/flowschema/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/localixai/flowschema/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="Cargo.toml"><img alt="Rust 1.89 or later" src="https://img.shields.io/badge/rust-1.89%2B-black"></a>
   <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-black"></a>
   <a href="https://buymeacoffee.com/localix"><img alt="Buy us a coffee" src="https://img.shields.io/badge/Buy%20us%20a%20coffee-black?logo=buymeacoffee&logoColor=white"></a>
 </p>
 
 <p align="center">
-  <a href="https://flowschema.localix.ai"><b>flowschema.localix.ai</b></a> ·
-  <a href="docs/agents.md"><b>In an agent</b></a> ·
+  <a href="https://localix.ai/flowschema"><b>localix.ai/flowschema</b></a> ·
+  <a href="#quick-start">Quick start</a> ·
+  <a href="docs/agents.md">In an agent</a> ·
   <a href="docs/api.md">API</a> ·
   <a href="docs/conformance.md">Conformance</a> ·
-  <a href="docs/comparison.md">Comparison</a> ·
-  <a href="CHANGELOG.md">Releases</a>
+  <a href="docs/comparison.md">Benchmarks</a> ·
+  <a href="CHANGELOG.md">Changelog</a>
 </p>
 
-An agent meets JSON Schema twice: in a tool's parameters, which every call the model writes must
-fit before the tool runs, and in the shape of a structured answer. Both schemas arrive at run
-time, the data comes from a model, and what the program does with a failure is tell the model
-what to fix. flowschema compiles a schema in about a microsecond, checks a call or an answer
-against it with no allocation, and says what is wrong in words a model can mend its answer from:
+A model writes a tool call or a structured answer, and your program has to check it before using
+it. flowschema compiles the schema, checks the data, and says what is wrong in words you can send
+back to the model:
 
 ```text
 data.issues[0].line must be >= 1 (is 0)
 data.issues[0].severity must be one of ["low","medium","high"] (is "urgent")
-data must match exactly one schema of oneOf (matches none)
+data has "force", which the schema does not allow
 ```
 
-```toml
-[dependencies]
-# No release is tagged yet: taken from the repository, at a commit of your choosing.
-flowschema = { git = "https://github.com/localixai/flowschema" }
+## Quick start
+
+```sh
+cargo add serde_json
+cargo add flowschema --git https://github.com/localixai/flowschema --tag v0.2.0
 ```
+
+It is not on crates.io yet, so it is taken from its tag.
 
 ```rust
 use flowschema::Schema;
 use serde_json::json;
 
-let schema = Schema::new(&json!({
+let tool = Schema::new(&json!({
     "type": "object",
-    "required": ["verdict"],
-    "properties": {"verdict": {"enum": ["approve", "request_changes"]}}
+    "required": ["path"],
+    "additionalProperties": false,
+    "properties": {
+        "path": {"type": "string"},
+        "mode": {"enum": ["read", "write"]},
+        "limit": {"type": "integer", "minimum": 1}
+    }
 }));
-assert!(schema.matches(&json!({"verdict": "approve"})));
+
+// Before the tool runs: does the call fit?
+assert!(tool.matches(&json!({"path": "src/lib.rs", "mode": "read"})));
+
+// It does not: these lines go back to the model as the call's result.
 assert_eq!(
-    schema.mismatches(&json!({"verdict": "maybe"})),
-    [r#"data.verdict must be one of ["approve","request_changes"] (is "maybe")"#]
+    tool.mismatches(&json!({"path": "src/lib.rs", "limit": 0})),
+    ["data.limit must be >= 1 (is 0)"]
 );
-// What the schema asks that is not checked here, each named once: none for this one.
-assert!(schema.unchecked().is_empty());
+
+// Or read what the model meant, where the schema leaves no doubt.
+let mut call = json!({"path": "src/lib.rs", "mode": "Read", "limit": "30"});
+tool.mend(&mut call);
+assert_eq!(call, json!({"path": "src/lib.rs", "mode": "read", "limit": 30}));
 ```
 
-## Why
+## What it does
 
-- **Made for a schema that comes with the request.** An agent's schemas arrive at run time,
-  often one with every request, so what a request costs is its schema compiled and one answer
-  checked. For a tool call that is 543 ns, where the `jsonschema` crate takes 4.05 µs (7.5×);
-  for a structured answer, 1.25 µs against 6.54 µs (5.2×). The schema is read where it is and
-  not copied, so there is no cache to keep.
-- **Fast to compile, fast to check.** On MaskBench's 11,306 schemas of real LLM tasks
-  flowschema compiles 3.51× faster than `jsonschema` (130.8 ms against 458.7 ms) and checks
-  every answer of the 9,779 both check whole 1.84× faster (2.29 ms against 4.21 ms), both built
-  for speed. Once compiled, a review's verdict is checked in 88 ns and a union of 64 tool calls
-  in 1.24 µs, beside 156 ns and 3.91 µs; no typical check, compile, request or message is slower.
-- **No allocation.** A check allocates nothing, valid data or not; the benchmarks count every
-  allocation and fail a run that makes one.
-- **Messages a model can act on.** Each says where the value is, the rule it breaks and what the
-  data has; `matches` writes nothing, and only data that failed is walked again for its messages.
-- **Fitted to a provider.** A strict mode holds a model to part of JSON Schema: `fit` gives the
-  schema OpenAI, Anthropic or Gemini takes and says what it lost, and the answer is still
-  checked against the schema as written.
-- **What models really send.** `may_match` says of a call still streaming whether it can still
-  match; `whole` gives what a call the output limit cut off wrote whole; `mend` reads `"30"` as
-  the integer the schema asks for, and says so.
-- **Complete.** Every one of the 7,675 tests of the official JSON-Schema-Test-Suite it checks
-  passes, on every draft from 4 to 2020-12, `format` asserted, and 36,984 of MaskBench's 36,990
-  answers (99.98%) are judged as labelled. What it does not check, it names: a schema is never
-  taken as stricter than it is checked.
-- **Small.** Two dependencies, `serde_json` and `regex-lite`, both pure Rust. It adds 309 KB to a
-  binary built for size (49 KB of it `regex-lite`), where `jsonschema` adds 1,884 KB, and it
-  builds for WebAssembly.
-- **Safe with a schema from anywhere.** Nothing is fetched, every pattern runs in time linear in
-  its string, a `$ref` loop is cut, and there is no `unsafe` ([SECURITY.md](SECURITY.md)).
+| | |
+| --- | --- |
+| `Schema::new` | Compiles a schema in about a microsecond, straight from the request that brings it. No cache to keep. |
+| `matches` | Whether the data fits. Stops at the first failure and allocates nothing. |
+| `mismatches` | What is wrong, in up to twenty messages: where the value is, the rule, what the data has. |
+| `mend` | Reads `"30"` as 30, `"Read"` as `read`, a string of JSON as the object it holds, and says each change. |
+| `may_match` | Whether a call still streaming can still fit, so you can stop a bad one early. |
+| `whole` | What a reply cut off by the output limit wrote whole. |
+| `fit` | The schema as OpenAI's, Anthropic's or Gemini's strict mode takes it, with every change listed. |
+| `unchecked` | What the schema asks that is not checked here. Nothing is skipped in silence. |
+
+[In an agent](docs/agents.md) shows each of them in use.
+
+## Correct
+
+- All 7,675 tests of the official [JSON-Schema-Test-Suite](https://github.com/json-schema-org/JSON-Schema-Test-Suite)
+  that ask only for what it checks pass, on every draft from 4 to 2020-12, with `format` asserted.
+  Another 558 tests ask for something it does not check, and `unchecked` names it: lookaround and
+  back-references in a pattern, `idn-*` formats, documents it was not given
+  ([conformance](docs/conformance.md)).
+- 36,976 of the 36,982 labelled answers of [MaskBench](https://github.com/guidance-ai/jsonschemabench),
+  a collection of schemas from real LLM tasks, are judged as labelled. All 11,306 of its schemas
+  compile.
+- Random schemas and answers are run through flowschema and the `jsonschema` crate, and the two
+  must agree (`bench`, `fuzz`).
+
+## Safe with a schema from anywhere
+
+A tool's schema may come from a server you do not control. flowschema fetches nothing, matches
+every pattern in time linear in the string, and bounds the work of a schema built to be slow. It has
+no `unsafe` and does no I/O. [SECURITY.md](SECURITY.md) says what is left to the caller.
+
+## Measured
+
+Against the `jsonschema` crate 0.67, the reference validator in Rust, on an Apple M5:
+
+| | flowschema | jsonschema | |
+| --- | --- | --- | --- |
+| a tool call: its schema compiled, the call checked | 656 ns | 4.43 µs | 6.8× |
+| a structured answer: the same | 1.58 µs | 7.10 µs | 4.5× |
+| MaskBench: 11,306 schemas compiled | 221.3 ms | 734.4 ms | 3.3× |
+| MaskBench: every answer checked, once compiled | 3.28 ms | 4.78 ms | 1.5× |
+| added to a binary built for size | 325 KB | 2,161 KB | |
+| crates added to a build | 2 | 52 | |
+
+The lead is largest where a schema arrives with the request and is used once. On schemas compiled
+ahead it is smaller, and it is not everywhere: counted in instructions, flowschema does over 5%
+more work than `jsonschema` on 5.7% of MaskBench's schemas.
 
 <p align="center">
-  <a href="docs/comparison.md"><img alt="flowschema beside the jsonschema crate: what a request costs with its schema compiled and one answer checked, six typical checks once compiled, compiling and checking MaskBench's real LLM schemas, wrong verdicts, the size added to a binary, the crates added and the allocations of a check" src="bench/results/charts/compare.png" width="878"></a>
+  <a href="docs/comparison.md"><img alt="flowschema beside the jsonschema crate: a request, six typical checks once compiled, MaskBench's real LLM schemas, wrong verdicts, the size added to a binary, the crates added and the allocations of a check" src="bench/results/charts/compare.png" width="878"></a>
 </p>
 
-Every figure, its method and where `jsonschema` suits better are in
-[the comparison](docs/comparison.md).
-
-## Documentation
-
-[In an agent](docs/agents.md): tool calls, structured answers, a schema with every request,
-what agents' schemas ask, a schema fitted to a provider's strict mode, calls as they stream
-and cut off, what a model wrote read as it meant it · [API](docs/api.md) · [conformance](docs/conformance.md): what
-is checked, the official suite, real LLM tasks · [comparison](docs/comparison.md): every
-benchmark, how it is fast · [releases](CHANGELOG.md)
+[The comparison](docs/comparison.md) has every figure, how it was taken, and where `jsonschema`
+suits better.
 
 ## Development
 
@@ -117,16 +143,14 @@ scripts/check        # formatting, lints, tests, the WebAssembly build: what CI 
 bench/run.sh         # every benchmark, its results written, then held to bench/budgets.json
 ```
 
-The library is in `src/`, the documentation in `docs/`, and the benchmarks in
-[`bench/`](bench/README.md). How to work on it: [CONTRIBUTING.md](CONTRIBUTING.md).
+Start with [AGENTS.md](AGENTS.md) for the rules and [CONTRIBUTING.md](CONTRIBUTING.md) for how to
+send a change.
 
 ## Support
 
-flowschema is free and made by a small lab without investors. If it saves you time, you can [buy us a coffee](https://buymeacoffee.com/localix).
-
-## Contributing
-
-Start with [AGENTS.md](AGENTS.md): the rules (F1 to F12) and the checks, each with its id. [CONTRIBUTING.md](CONTRIBUTING.md) says how to send a change.
+flowschema is free and made by a small lab without investors. If it saves you time, you can
+[buy us a coffee](https://buymeacoffee.com/localix). Questions and bugs:
+[SUPPORT.md](SUPPORT.md).
 
 ## License
 

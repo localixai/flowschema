@@ -137,22 +137,24 @@ use it nothing.
 ## What a provider already holds the model to
 
 A provider's strict mode constrains what the model can write, to a part of JSON Schema that
-differs from one provider to the next (their documentation, November 2026):
+differs from one provider to the next (their documentation, December 2026):
 
 | | OpenAI, strict | Anthropic, strict | Gemini | Tools without strict, MCP |
 |---|---|---|---|---|
-| `anyOf`, `$ref`, `enum` | held | held | held | not held |
-| `oneOf`, `allOf`, `not`, `if` | refused, or not listed | `allOf` in part | not listed | not held |
+| `$ref`, `enum` | held | held | held | not held |
+| `anyOf` | held | held where it stands alone | held where it stands alone | not held |
+| `oneOf` | sent as `anyOf` | sent as `anyOf` | read as `anyOf` | not held |
+| `allOf`, `not`, `if` | refused | `allOf` in part | ignored | not held |
 | number bounds | held | not held | held | not held |
-| `minLength`, `maxLength` | not held | not held | ignored | not held |
+| `minLength`, `maxLength` | held | accepted, not held | ignored | not held |
 | `additionalProperties` | must be `false` | must be `false` | any | any |
 
 What the provider does not hold is still the schema's: a bound, a length, a pattern, a count, and
 all of it where the tool is not strict or comes from a tool server. That is what is checked here,
 against the schema as it was written. The sources:
 [OpenAI](https://developers.openai.com/api/docs/guides/structured-outputs),
-[Anthropic](https://platform.claude.com/docs/en/build-with-claude/structured-outputs),
-[Gemini](https://ai.google.dev/gemini-api/docs/structured-output),
+[Anthropic](https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules),
+[Gemini](https://aistudio.google.com/docs/structured-output),
 [the Model Context Protocol](https://modelcontextprotocol.io/specification/2025-11-25/server/tools).
 
 ## A schema fitted to a provider
@@ -184,8 +186,10 @@ assert_eq!(Schema::new(&written).mismatches(&answer), ["data.limit must be >= 1 
 ```
 
 For OpenAI's strict mode every property becomes required, and one that was optional may be null
-instead; a `oneOf` is sent as an `anyOf`; for Gemini a `const` is sent as an `enum` of one value.
-The rules are the providers' documentation as it read in November 2026, not a trial of their
+instead (`mend`, below, takes that null out again); a `oneOf` is sent as an `anyOf`; for Gemini a
+`const` is sent as an `enum` of one value; for Anthropic and Gemini a `type` beside an `anyOf`
+goes into its branches.
+The rules are the providers' documentation as it read in December 2026, not a trial of their
 APIs. A schema a provider refuses whole is not made into one it takes: a root that is not an
 object for OpenAI, a schema that refers to itself for Anthropic.
 
@@ -240,8 +244,10 @@ answer errs towards yes, and every beginning of a call that matches is let throu
 ## What a model wrote, read as it meant it
 
 A model writes `"30"` where the schema asks for an integer, or sends an object as a string of
-JSON. Where the schema leaves no doubt, `mend` makes the value what it was meant to be and says
-so; where a string is allowed, or the schema is a union, nothing is guessed.
+JSON. It writes `"Read"` for the option `read`, or null for an optional field it had nothing for.
+Where the schema leaves no doubt, `mend` makes the value what it was meant to be and says so;
+where a string is allowed, where two options differ by case alone, or inside a union, nothing is
+guessed.
 
 ```rust
 use flowschema::Schema;
@@ -249,13 +255,20 @@ use serde_json::json;
 
 let schema = Schema::new(&json!({"type": "object", "properties": {
     "limit": {"type": "integer"},
+    "mode": {"enum": ["read", "write"]},
+    "note": {"type": "string"},
     "paths": {"type": "array", "items": {"type": "string"}}}}));
-let mut call = json!({"limit": "30", "paths": "[\"src\", \"tests\"]"});
+let mut call = json!({"limit": "30", "mode": "Read", "note": null,
+    "paths": "[\"src\", \"tests\"]"});
 assert!(!schema.matches(&call));
 
 let said = schema.mend(&mut call);
-assert_eq!(call, json!({"limit": 30, "paths": ["src", "tests"]}));
-assert_eq!(said[0], "data.limit: \"30\" read as 30");
+assert_eq!(call, json!({"limit": 30, "mode": "read", "paths": ["src", "tests"]}));
+assert_eq!(said[..3], [
+    r#"data.limit: "30" read as 30"#,
+    r#"data.mode: "Read" read as "read""#,
+    "data.note: null left out, as the field is optional",
+]);
 assert!(schema.matches(&call));
 ```
 
@@ -278,10 +291,3 @@ assert!(!schema.unchecked().is_empty());
 
 A compiled `Schema` is `Send + Sync` and does not change, so one compile serves every request,
 on any thread: keep it in an `Arc` beside the tool it belongs to.
-
-## In the works
-
-What an agent does with JSON beyond this, planned for the next releases:
-
-- **More of what models write.** `null` for an optional field the schema does not let be null,
-  an `enum` value in another case: read as the model meant them, and said so.

@@ -5,7 +5,7 @@
 # macOS app's place or on PATH as google-chrome or chromium.
 set -eu
 cd "$(dirname "$0")"
-size=$(cargo run --quiet --release --bin charts)
+size=$(cargo run --quiet --bin charts)
 width=${size% *}
 height=${size#* }
 chrome=${CHROME:-}

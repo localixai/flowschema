@@ -39,10 +39,10 @@ use serde_json::Value;
 
 pub use cut::whole;
 pub use fit::{Fitted, Provider, fit};
-use node::Node;
+use node::{Id, Node};
 use pattern::Pattern;
 use report::{At, Report};
-use validate::Walk;
+use validate::{Memo, Walk};
 
 /// A JSON Schema compiled: an object, or `true` or `false`, read once and ready to check data
 /// against. It keeps nothing of the document it was read from, which stays the caller's.
@@ -53,6 +53,8 @@ pub struct Schema {
     patterns: Vec<(Box<str>, Option<Pattern>)>,
     /// What it asks that is not checked here.
     notes: Vec<&'static str>,
+    /// Whether a check counts the nodes it walks (`validate/memo.rs`).
+    counted: bool,
     /// Draft 4's integers.
     strict: bool,
     /// Whether a data object's fields come in the order of their names (`sorted_maps`).
@@ -73,9 +75,10 @@ impl Schema {
     pub fn with_documents(json: &Value, documents: &[(String, Value)]) -> Self {
         let compiled = compile::compile(json, documents);
         let mut notes = compiled.notes;
+        let mut cells = pattern::CELLS;
         let patterns: Vec<(Box<str>, Option<Pattern>)> = (compiled.patterns.into_iter())
             .map(|source| {
-                let matcher = Pattern::new(&source).ok();
+                let matcher = Pattern::within(&source, &mut cells).ok();
                 (source, matcher)
             })
             .collect();
@@ -86,17 +89,19 @@ impl Schema {
             nodes: compiled.nodes,
             patterns,
             notes,
+            counted: compiled.counted,
             strict: compiled.draft.strict_integers(),
             sorted: sorted_maps(),
         }
     }
 
-    fn walk(&self) -> Walk<'_> {
+    fn walk<'s>(&'s self, memo: Option<&'s Memo>) -> Walk<'s> {
         Walk {
             nodes: &self.nodes,
             patterns: &self.patterns,
             strict: self.strict,
             sorted: self.sorted,
+            memo,
         }
     }
 
@@ -104,7 +109,15 @@ impl Schema {
     pub fn matches(&self, data: &Value) -> bool {
         // The root is walked by the way chosen for its shape, as every node is, called here
         // with no step between.
-        let walk = self.walk();
+        match self.counted {
+            false => self.held(data, None),
+            true => self.held(data, Some(&Memo::new())),
+        }
+    }
+
+    #[inline(always)]
+    fn held(&self, data: &Value, memo: Option<&Memo>) -> bool {
+        let walk = self.walk(memo);
         match self.nodes.first() {
             Some(Node::Rules(rules)) => (rules.way.0)(&walk, 0, rules, data, 0),
             Some(Node::Any | Node::Never | Node::Types(..)) | None => walk.holds(0, data, 0),
@@ -120,18 +133,24 @@ impl Schema {
             return vec![];
         }
         let mut out = vec![];
-        (self.walk()).node(0, data, &At::Root, Report::said(&mut out), 0);
+        (self.walk(Some(&Memo::new()))).node(0, data, &At::Root, Report::said(&mut out), 0);
         out
     }
 
     /// `data` read as the model meant it, where the schema leaves no doubt: a number, a boolean
     /// or null written as a string, an object or an array sent as a string of JSON, each where
-    /// the schema asks for the one and not for a string. Mended in place, each change said with
-    /// where (`data.limit: "30" read as 30`); check it after.
+    /// the schema asks for the one and not for a string; an option of an `enum` written in
+    /// another case; null for an optional field that may not be null, left out. Mended in place,
+    /// each change said with where (`data.limit: "30" read as 30`); check it after.
     pub fn mend(&self, data: &mut Value) -> Vec<String> {
         let mut said = vec![];
-        mend::mend(&self.nodes, 0, data, "data", &mut said);
+        mend::mend(self, 0, data, "data", &mut said);
         said
+    }
+
+    /// Whether node `id` holds `value`.
+    fn holds(&self, id: Id, value: &Value) -> bool {
+        self.walk(Some(&Memo::new())).holds(id, value, 0)
     }
 
     /// Whether a call still being written can still come to match: `written` is the text so
@@ -148,7 +167,9 @@ impl Schema {
             // A number at the root may go on.
             (true, Value::Number(_), _) => true,
             (true, value, _) => self.matches(value),
-            (false, value, Some(path)) => self.walk().may_hold(0, value, &path, cut.text, 0),
+            (false, value, Some(path)) => {
+                (self.walk(Some(&Memo::new()))).may_hold(0, value, &path, cut.text, 0)
+            }
             (false, _, None) => true,
         }
     }

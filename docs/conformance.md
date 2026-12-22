@@ -39,7 +39,7 @@ as passed.
 
 <!-- bench:suite -->
 
-| draft | flowschema | jsonschema 0.60 | tests left out (a keyword not checked here) |
+| draft | flowschema | jsonschema 0.67 | tests left out (a keyword not checked here) |
 |---|---|---|---|
 | draft4 | 928/928 | 928/928 | 20 tests |
 | draft6 | 1256/1256 | 1256/1256 | 20 tests |
@@ -61,13 +61,13 @@ labelled valid or not.
 
 <!-- bench:corpus -->
 
-| | flowschema | jsonschema 0.60 |
+| | flowschema | jsonschema 0.67 |
 |---|---|---|
-| schemas compiled | 11,306 of 11,306 (0 panics) | 11,298 (8 refused) |
-| answers judged as labelled | 36,984 of 36,990 (99.98%) | 36,970 (99.95%) |
-| compiling every schema | 130.8 ms | 458.7 ms (flowschema 3.51x faster) |
-| checking every answer of the 9,779 schemas both check whole | 2.29 ms | 4.21 ms (flowschema 1.84x faster) |
+| schemas compiled | 11,306 of 11,306 (0 panics) | 11,290 (16 refused) |
+| answers judged as labelled | 36,976 of 36,982 (99.98%) | 36,960 (99.94%) |
+| compiling every schema | 221.3 ms | 734.4 ms (flowschema 3.32x faster) |
+| checking every answer of the 9,776 schemas both check whole | 3.28 ms | 4.78 ms (flowschema 1.46x faster) |
 
-The two agree on 99.93% of the answers (`corpus-disagreements.tsv`). 21 schemas (0.19%) ask something not checked here: `pattern` (19), `$ref outside the schema` (1), `format` (1). flowschema is slower by over 5% on 123 schemas (`corpus-slower.tsv`).
+The two agree on 99.92% of the answers (`corpus-disagreements.tsv`). 21 schemas (0.19%) ask something not checked here: `pattern` (19), `$ref outside the schema` (1), `format` (1). flowschema is slower by over 5% on 414 schemas (`corpus-slower.tsv`).
 
 <!-- /bench:corpus -->

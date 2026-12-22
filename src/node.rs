@@ -79,6 +79,8 @@ pub(crate) struct Rules {
     pub(crate) kinds: Box<[u8]>,
     /// The way a quick walk takes through the node (`validate/lanes.rs`), chosen last.
     pub(crate) way: Quick,
+    /// The node's own way, where `way` is the one that counts (`compile/revisits.rs`).
+    pub(crate) inner: Quick,
     /// The node this one only refers to, where a `$ref` is all it asks.
     pub(crate) alias: Option<Id>,
     /// An array that asks only its type, its count and its items' types: the quick walk reads
@@ -258,6 +260,7 @@ impl Rules {
         }
         if let Some(objects) = &mut self.object {
             (objects.required, objects.required_bits) = (Box::default(), None);
+            objects.holds.0 = 0;
             (objects.min_fields, objects.max_fields) = (None, None);
             objects.dependent = Box::default();
             objects.closing = !objects.dependent_schemas.is_empty();
@@ -377,6 +380,9 @@ pub(crate) struct Objects {
     /// how many more: a value of fewer finds each field among the properties, and one of far
     /// more looks each property up (`lanes::in_order`, told by one comparison).
     pub(crate) in_order: (usize, usize),
+    /// The fewest fields and the most an object can have and match, as far as `required`,
+    /// `properties` and `additionalProperties: false` say.
+    pub(crate) holds: (usize, usize),
     /// Whether its fields are read in one pass (no `propertyNames`, no `patternProperties`),
     /// whatever it is held to once they are (`closing`).
     pub(crate) ordered: bool,

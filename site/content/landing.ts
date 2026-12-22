@@ -43,15 +43,15 @@ const CARDS: Card[] = [
         {
           grid: [
             [['dim', 'compiled, one answer checked'], ['dim', 'flowschema'], ['dim', 'jsonschema'], ['dim', '']],
-            ['a tool call', ['hi', '543 ns'], '4.05 µs', ['ok', '7.5×']],
-            ['a structured answer', ['hi', '1.25 µs'], '6.54 µs', ['ok', '5.2×']],
-            ['nested models', ['hi', '2.59 µs'], '10.63 µs', ['ok', '4.1×']],
+            ['a tool call', ['hi', '656 ns'], '4.43 µs', ['ok', '6.8×']],
+            ['a structured answer', ['hi', '1.58 µs'], '7.10 µs', ['ok', '4.5×']],
+            ['nested models', ['hi', '3.17 µs'], '11.06 µs', ['ok', '3.5×']],
           ],
           align: 'lrrr',
         },
-        ui(GAP, [['dim', 'Both built for speed, on an Apple M5; the jsonschema crate 0.60.']]),
+        ui(GAP, [['dim', 'Both built for speed, on an Apple M5; the jsonschema crate 0.67.']]),
       ],
-      'A schema compiled and one answer checked: a tool call in 543 nanoseconds where the jsonschema crate takes 4.05 microseconds, a structured answer in 1.25 against 6.54 microseconds, nested models in 2.59 against 10.63',
+      'A schema compiled and one answer checked: a tool call in 656 nanoseconds where the jsonschema crate takes 4.43 microseconds, a structured answer in 1.58 against 7.10 microseconds, nested models in 3.17 against 11.06',
     ),
   },
   {
@@ -117,21 +117,21 @@ const CARDS: Card[] = [
   {
     tag: 'Small',
     title: 'Two dependencies, no allocation on a check',
-    text: 'It adds 309 KB to a release binary and two crates to a build: `serde_json`, which you have, and `regex-lite`. No `unsafe`, no I/O, nothing fetched, and every pattern runs in time linear in its text.',
+    text: 'It adds 325 KB to a release binary and two crates to a build: `serde_json`, which you have, and `regex-lite`. No `unsafe`, no I/O, nothing fetched, and every pattern runs in time linear in its text.',
     links: [{ href: `${DOCS}/benchmarks#weight`, label: 'What it weighs' }],
     media: terminal(
       [
         {
           grid: [
             [['dim', ''], ['dim', 'flowschema'], ['dim', 'jsonschema']],
-            ['added to a binary', ['hi', '309 KB'], '1,884 KB'],
-            ['crates added to a build', ['hi', '2'], '57'],
+            ['added to a binary', ['hi', '325 KB'], '2,161 KB'],
+            ['crates added to a build', ['hi', '2'], '52'],
             ['allocations on a check', ['hi', '0'], 'up to 7'],
           ],
           align: 'lrr',
         },
       ],
-      'flowschema adds 309 kilobytes and 2 crates where the jsonschema crate adds 1,884 kilobytes and 57, and allocates nothing on a check',
+      'flowschema adds 325 kilobytes and 2 crates where the jsonschema crate adds 2,161 kilobytes and 52, and allocates nothing on a check',
     ),
   },
 ];
@@ -165,7 +165,7 @@ const landing: LandingContent = {
     title: 'Start checking',
     aside: 'Free · MIT license',
     steps: [
-      { title: 'Add it', text: '`cargo add flowschema --git https://github.com/localixai/flowschema`, beside `serde_json`. Rust 1.89 or later.' },
+      { title: 'Add it', text: '`cargo add flowschema --git https://github.com/localixai/flowschema --tag v0.2.0`, beside `serde_json`. Rust 1.89 or later.' },
       { title: 'Compile the schema', text: '`Schema::new(&schema)`: a tool’s parameters or an answer’s shape, once for many checks or from the request that brings it.' },
       { title: 'Check, and send back', text: '`matches` says whether the data fits; `mismatches` writes what to send the model so it fixes its answer.' },
     ],

@@ -21,8 +21,9 @@ impl Walk<'_> {
         fields: &Map<String, Value>,
         at: &At<'_>,
         r: &mut Report<'_, F>,
-        bits: Option<u64>,
+        refs: usize,
     ) -> bool {
+        let bits = objects.required_bits.filter(|_| !r.full());
         let mut met = 0;
         for property in &objects.properties {
             let (name, id) = (&*property.name, property.id);
@@ -44,7 +45,7 @@ impl Walk<'_> {
         if bits.is_some_and(|bits| met & bits != bits) {
             return r.no(String::new);
         }
-        !objects.closing || self.closing(objects, object, fields, at, r)
+        !objects.closing || self.closing(objects, object, fields, at, r, refs)
     }
 
     /// The quick walk of an object held to `properties`, `required` and `additionalProperties`

@@ -1,4 +1,4 @@
-# Checks site/ (the landing and the docs at flowschema.localix.ai) on every change to it on main,
+# Checks site/ (the landing and the docs at localix.ai/flowschema) on every change to it on main,
 # and publishes what it built to Cloudflare Pages, project flowschema. Publishing needs two
 # repository secrets, CLOUDFLARE_API_TOKEN (Account > Cloudflare Pages > Edit) and
 # CLOUDFLARE_ACCOUNT_ID; until both are set the run only checks. Like CI, nothing here runs for a

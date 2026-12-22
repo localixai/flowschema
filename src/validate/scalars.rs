@@ -98,7 +98,8 @@ fn length<const F: bool>(rules: &Rules, text: &str, at: &At<'_>, r: &mut Report<
     }
     // A character takes one to four bytes: the byte count settles most bounds unread.
     let bytes = text.len() as u64;
-    if most.is_none_or(|most| bytes <= most) && least.is_none_or(|least| bytes / 4 >= least) {
+    if most.is_none_or(|most| bytes <= most) && least.is_none_or(|least| bytes.div_ceil(4) >= least)
+    {
         return true;
     }
     // Past four bytes a character, a quick walk knows the text is too long without counting;

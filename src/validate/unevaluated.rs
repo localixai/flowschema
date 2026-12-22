@@ -6,7 +6,7 @@
 use serde_json::{Map, Value};
 
 use super::cursor::Cursor;
-use super::{DEPTH, Walk};
+use super::{DEPTH, Memo, Walk};
 use crate::node::{Id, Node, Rules};
 use crate::report::{At, Report, said};
 use crate::text::field;
@@ -28,6 +28,12 @@ fn marks<'m>(
             heap
         }
     }
+}
+
+/// The marks one `unevaluated*` sets, and their number (`Memo::run`).
+struct Marks<'m> {
+    seen: &'m mut [bool],
+    run: usize,
 }
 
 /// What a walk marks as looked at: a data object's fields, or an array's items, by place.
@@ -52,14 +58,26 @@ impl Walk<'_> {
         };
         let (mut stack, mut heap) = ([false; ON_STACK], vec![]);
         let seen = marks(&mut stack, &mut heap, fields.len());
-        self.mark(rules, object, Of::Fields(fields), seen, refs, Own::Skip);
+        let mut marks = Marks {
+            seen,
+            run: self.memo.map_or(0, Memo::run),
+        };
+        self.mark(
+            rules,
+            object,
+            Of::Fields(fields),
+            &mut marks,
+            refs,
+            Own::Skip,
+        );
+        let seen = marks.seen;
         for ((name, value), _) in fields.iter().zip(seen.iter()).filter(|(_, seen)| !**seen) {
             let ok = match self.nodes.get(rest) {
                 Some(Node::Never) => {
                     r.no(|| said!("{at} has \"{name}\", which the schema does not allow"))
                 }
                 Some(Node::Any | Node::Types(..) | Node::Rules(_)) | None => {
-                    self.node(rest, value, &At::Key(at, name), r.part(), 0)
+                    self.said(rest, value, &At::Key(at, name), r.part())
                 }
             };
             if !r.took(ok) {
@@ -83,14 +101,19 @@ impl Walk<'_> {
         };
         let (mut stack, mut heap) = ([false; ON_STACK], vec![]);
         let seen = marks(&mut stack, &mut heap, items.len());
-        self.mark(rules, array, Of::Items(items), seen, refs, Own::Skip);
+        let mut marks = Marks {
+            seen,
+            run: self.memo.map_or(0, Memo::run),
+        };
+        self.mark(rules, array, Of::Items(items), &mut marks, refs, Own::Skip);
+        let seen = marks.seen;
         for (index, (item, _)) in items
             .iter()
             .zip(seen.iter())
             .enumerate()
             .filter(|(_, (_, s))| !**s)
         {
-            let ok = self.node(rest, item, &At::Index(at, index), r.part(), 0);
+            let ok = self.said(rest, item, &At::Index(at, index), r.part());
             if !r.took(ok) {
                 return false;
             }
@@ -98,9 +121,13 @@ impl Walk<'_> {
         true
     }
 
-    fn mark_node(&self, id: Id, value: &Value, of: Of<'_>, seen: &mut [bool], refs: usize) {
-        if let Some(Node::Rules(rules)) = self.nodes.get(id) {
-            self.mark(rules, value, of, seen, refs, Own::Count);
+    fn mark_node(&self, id: Id, value: &Value, of: Of<'_>, marks: &mut Marks<'_>, refs: usize) {
+        if let Some(Node::Rules(rules)) = self.nodes.get(id)
+            && self
+                .memo
+                .is_none_or(|memo| memo.unmarked(marks.run, id, refs))
+        {
+            self.mark(rules, value, of, marks, refs, Own::Count);
         }
     }
 
@@ -110,7 +137,7 @@ impl Walk<'_> {
         rules: &Rules,
         value: &Value,
         of: Of<'_>,
-        seen: &mut [bool],
+        marks: &mut Marks<'_>,
         refs: usize,
         own: Own,
     ) {
@@ -118,40 +145,40 @@ impl Walk<'_> {
             return;
         }
         if let Some(target) = rules.reference {
-            self.mark_node(target, value, of, seen, refs + 1);
+            self.mark_node(target, value, of, marks, refs + 1);
         }
         let nested = match of {
             Of::Fields(_) => rules.unevaluated_fields.is_some(),
             Of::Items(_) => rules.unevaluated_items.is_some(),
         };
         if nested && own == Own::Count {
-            seen.iter_mut().for_each(|seen| *seen = true);
+            marks.seen.iter_mut().for_each(|seen| *seen = true);
             return;
         }
-        self.looked_at(rules, of, seen);
+        self.looked_at(rules, of, marks.seen);
         let holds = |id: &Id| self.quick(*id, value, refs);
         let branches = (rules.any_of.iter().filter(|id| holds(id)))
             .chain(rules.one_of.iter().filter(|id| holds(id)))
             .chain(rules.all_of.iter());
         for id in branches {
-            self.mark_node(*id, value, of, seen, refs);
+            self.mark_node(*id, value, of, marks, refs);
         }
         if let Some((when, then, otherwise)) = rules.condition {
             let branch = match holds(&when) {
                 true => {
-                    self.mark_node(when, value, of, seen, refs);
+                    self.mark_node(when, value, of, marks, refs);
                     then
                 }
                 false => otherwise,
             };
             if let Some(id) = branch {
-                self.mark_node(id, value, of, seen, refs);
+                self.mark_node(id, value, of, marks, refs);
             }
         }
         if let (Of::Fields(fields), Some(objects)) = (of, &rules.object) {
             for (name, id) in &objects.dependent_schemas {
                 if field(fields, name).is_some() {
-                    self.mark_node(*id, value, of, seen, refs);
+                    self.mark_node(*id, value, of, marks, refs);
                 }
             }
         }

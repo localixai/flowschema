@@ -148,18 +148,25 @@ impl<'j> Compiler<'j> {
         };
         // An object that looks at no other field, given four times its properties in
         // fields, looks each property up.
-        let open = matches!(extra, Extra::Absent | Extra::Allowed);
-        let most = if open && known > 0 {
-            known.saturating_mul(4) - 1
-        } else {
-            usize::MAX
+        let most = match extra {
+            Extra::Absent | Extra::Allowed if known > 0 => known.saturating_mul(4) - 1,
+            Extra::Absent | Extra::Allowed | Extra::Refused | Extra::Checked(_) => usize::MAX,
         };
+        // Fewer fields than are required, or more than are named where no other is allowed,
+        // and the count alone refuses the object: such a value is not read in order.
+        let fewest = if all_named { required.len() } else { 0 };
+        let greatest = match extra {
+            Extra::Refused if patterns.is_empty() => known,
+            Extra::Absent | Extra::Allowed | Extra::Refused | Extra::Checked(_) => usize::MAX,
+        };
+        let (from, to) = (least.max(fewest), most.min(greatest));
         Some(Box::new(Objects {
             closing,
             simple: ordered && !closing,
             ordered,
             lookup,
-            in_order: (least, most.saturating_sub(least)),
+            in_order: (from, to.saturating_sub(from)),
+            holds: (fewest, greatest),
             required,
             properties: properties.into_boxed_slice(),
             required_bits: all_named.then_some(bits),

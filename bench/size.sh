@@ -6,6 +6,7 @@
 set -eu
 cd "$(dirname "$0")"
 mkdir -p results
+rival="jsonschema $(sed -n '/^name = "jsonschema"$/{n;s/version = "\(.*\)\.[0-9]*"/\1/p;}' Cargo.lock)"
 built() { # <features> -> bytes of the stripped binary
     cargo build --quiet --release --manifest-path size/Cargo.toml --target-dir size/target \
         ${1:+--features "$1"}
@@ -45,12 +46,12 @@ kb() { # bytes -> "1,884 KB", a half rounded to the even, as the chart rounds
     echo "| flowschema, all of it | $(kb "$added_ours") |"
     echo "| of which its own code | $(kb "$own") |"
     echo "| of which regex-lite | $(kb "$added_regex") |"
-    echo "| jsonschema 0.60 | $(kb "$added_theirs") |"
+    echo "| $rival | $(kb "$added_theirs") |"
     echo
     echo "| crates added to the build, itself included | crates |"
     echo "|---|---|"
     echo "| flowschema | $crates_ours |"
-    echo "| jsonschema 0.60 | $crates_theirs |"
+    echo "| $rival | $crates_theirs |"
     echo
     echo "Over a program that reads the JSON alone ($(kb "$none")), stripped, \`opt-level = \"z\"\`," \
         "fat LTO. regex-lite is measured alone, as a program that uses it pays for it."

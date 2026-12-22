@@ -1,11 +1,12 @@
 [package]
 name = "flowschema"
-version = "0.1.0"
+version = "0.2.0"
 description = "JSON Schema for agents: tool calls and structured output, checked as models write them"
 edition = "2024"
 rust-version = "1.89"
 license = "MIT"
 repository = "https://github.com/localixai/flowschema"
+homepage = "https://localix.ai/flowschema"
 readme = "README.md"
 keywords = ["json-schema", "validation", "llm", "agents", "structured-output"]
 categories = ["encoding", "parser-implementations"]

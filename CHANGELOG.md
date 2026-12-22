@@ -2,6 +2,34 @@
 
 ## Unreleased
 
+## 0.2.0
+
+The first tagged release. For a program that took 0.1.0 by commit: `Schema::new` takes the schema
+by reference, and `Schema::json` is gone.
+
+- **Fixed: a small schema could keep a check busy for hours, or end the program.** A union of
+  two `$ref`s to itself, a chain of `allOf`s that each name the next one twice, `unevaluated*`
+  nested twenty deep: each asked the same part of the same value again and again. Such a schema
+  is now found as it compiles, and a check that runs long keeps its answers. A schema of
+  thousands of `$ref`s in a row, or a `dependentSchemas` that names its own schema, overflowed the
+  stack; neither does now. Any other schema pays nothing for it.
+- **`mend` reads more of what models write**: an `enum`'s option or a `const` in another case, and
+  null for an optional field that may not be null, which is left out. So an answer to a schema
+  `fit` made for OpenAI, where every field is required and may be null, fits the schema as it was
+  written.
+- **`fit` follows the providers' documentation of December 2026**: OpenAI's strict mode holds
+  `minLength` and `maxLength`; for Anthropic and Gemini a `type` beside an `anyOf` goes into its
+  branches, and a union beside `properties` is taken out and said; for Anthropic an `allOf` of
+  several schemas with a `$ref` or a union among them is taken out.
+- **Fixed: `fit` for OpenAI made an optional `const`, or a `type` beside an `anyOf`, nullable in
+  name only**: the null it asked the model for was then refused.
+- A pattern that is one run of a class or a list of words is matched in 15 to 47% fewer
+  instructions, `minLength: 1` counts no characters, and an object with too few or too many fields
+  is refused by their count alone. A union is told by its tag where its first branch has none.
+- `$ref`s compile faster: a fragment is resolved with no URI taken apart, and most pointers are
+  followed with no copy. The Model Context Protocol's schemas compile in 16% fewer instructions.
+- The benchmarks compare with `jsonschema` 0.67 (they had 0.60). The two validators' rounds take
+  turns, so a busy machine slows both alike.
 - **Fixed: an object whose fields come out of the order of their names is judged as a sorted one
   is.** Where a crate of the program turns serde_json's `preserve_order` on, a field written
   after one out of order (`{"c": …, "a": …, "b": …}`) was taken as one the schema does not name:

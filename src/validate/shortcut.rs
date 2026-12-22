@@ -43,6 +43,14 @@ pub(super) fn constant(rules: &Rules, value: &Value) -> Option<bool> {
     })
 }
 
+/// Whether the characters of `text`, counted, are within the bounds. A call of its own: few
+/// texts need it, and what does not stays short.
+#[inline(never)]
+fn counted(text: &str, least: Option<u64>, most: Option<u64>) -> bool {
+    let len = text.chars().count() as u64;
+    least.is_none_or(|least| len >= least) && most.is_none_or(|most| len <= most)
+}
+
 impl Walk<'_> {
     /// A field's `name` held to `propertyNames`' node `id`, read where it is, with no string
     /// made of it: where the node asks only a string's keywords (a pattern, a length, `false`);
@@ -94,23 +102,21 @@ impl Walk<'_> {
         at: &At<'_>,
         r: Report<'_, F>,
     ) -> bool {
-        self.holds(id, value, 0) || (F && self.node(id, value, at, r, 0))
+        self.held(id, value, at, r, 0)
     }
 
-    /// A value inside the data walked against node `id`: by the quick walk's lanes where
-    /// nothing is said (`holds`), as every node is where its failures are (`node`).
+    /// `said` for a schema of the value itself, `refs` `$ref`s into it: only one that fails is
+    /// walked to be said, so each such walk ends in a message, and the messages are counted.
     #[inline]
-    pub(super) fn child<const F: bool>(
+    pub(super) fn held<const F: bool>(
         &self,
         id: Id,
         value: &Value,
         at: &At<'_>,
         r: Report<'_, F>,
+        refs: usize,
     ) -> bool {
-        match F {
-            true => self.node(id, value, at, r, 0),
-            false => self.holds(id, value, 0),
-        }
+        self.holds(id, value, refs) || (F && self.node(id, value, at, r, refs))
     }
 
     /// An integer written as one is settled, and a fraction where any number is taken
@@ -147,11 +153,8 @@ impl Walk<'_> {
         // A character takes one to four bytes: the count of bytes settles most bounds,
         // and the characters are counted only where it does not.
         let length = most.is_none_or(|most| bytes <= most)
-            && least.is_none_or(|least| bytes / 4 >= least)
-            || {
-                let len = text.chars().count() as u64;
-                least.is_none_or(|least| len >= least) && most.is_none_or(|most| len <= most)
-            };
+            && least.is_none_or(|least| bytes.div_ceil(4) >= least)
+            || counted(text, least, most);
         Some(
             length
                 && rules.pattern.is_none_or(|place| self.matches(place, text))

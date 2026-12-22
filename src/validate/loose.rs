@@ -26,7 +26,7 @@ impl Walk<'_> {
         // Fields out of the order of their names, or far fewer than the properties named,
         // are read as any object's are.
         if !self.sorted || (sparse && objects.lookup.is_some()) {
-            return self.fields(objects, value, fields, &At::Root, &mut Report::quiet());
+            return self.fields(objects, value, fields, &At::Root, &mut Report::quiet(), 0);
         }
         let properties = &*objects.properties;
         // A required field `properties` does not name is looked up; the rest are met in order.

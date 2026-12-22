@@ -1,4 +1,4 @@
-| draft | flowschema | jsonschema 0.60 | tests left out (a keyword not checked here) |
+| draft | flowschema | jsonschema 0.67 | tests left out (a keyword not checked here) |
 |---|---|---|---|
 | draft4 | 928/928 | 928/928 | 20 tests |
 | draft6 | 1256/1256 | 1256/1256 | 20 tests |
