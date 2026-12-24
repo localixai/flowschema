@@ -20,7 +20,7 @@
 </p>
 
 <p align="center">
-  <a href="https://localix.ai/flowschema"><b>localix.ai/flowschema</b></a> ·
+  <a href="https://localix.ai/flowschema/docs"><b>Documentation</b></a> ·
   <a href="#quick-start">Quick start</a> ·
   <a href="docs/agents.md">In an agent</a> ·
   <a href="docs/api.md">API</a> ·
